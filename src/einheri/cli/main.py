@@ -54,6 +54,7 @@ mcp_env_ref_app = typer.Typer(help="MCP environment reference commands.")
 migrate_app = typer.Typer(help="SQLite schema migration commands.")
 backup_app = typer.Typer(help="Application state backup and restore commands.")
 service_app = typer.Typer(help="User service deployment helpers.")
+conversations_app = typer.Typer(help="Stored conversation history (used by `ein chat`).")
 app.add_typer(knowledge_app, name="knowledge")
 app.add_typer(workspace_app, name="workspace")
 app.add_typer(tools_app, name="tools")
@@ -69,6 +70,7 @@ mcp_app.add_typer(mcp_env_ref_app, name="env-ref")
 app.add_typer(migrate_app, name="migrate")
 app.add_typer(backup_app, name="backup")
 app.add_typer(service_app, name="service")
+app.add_typer(conversations_app, name="conversations")
 
 INTERACTIVE_GROUNDED_TOP_K = 3
 INTERACTIVE_GROUNDED_CONTEXT_CHARS = 4000
@@ -865,6 +867,18 @@ def backup_inspect(
         typer.echo(f"created_at: {metadata['created_at']}")
         typer.echo(f"schema_version: {metadata['schema_version']}")
         typer.echo(f"database_sha256: {metadata['database_sha256']}")
+        if "conversation_count" in metadata:
+            typer.echo(
+                f"conversations: {metadata['conversation_count']} "
+                f"({metadata.get('conversation_message_count', 0)} messages)"
+            )
+            typer.echo(
+                "notice: this backup contains conversation message text. "
+                "Store it as private data; deleting a conversation later does not "
+                "remove it from this backup."
+            )
+        else:
+            typer.echo("conversations: not recorded (backup predates conversation history)")
 
 
 @backup_app.command("restore")
@@ -2316,6 +2330,15 @@ def benchmark(
         typer.Option("--knowledge-max-chunks-per-source", min=1, max=50),
     ] = None,
     max_tokens: Annotated[int, typer.Option("--max-tokens")] = 256,
+    turns: Annotated[
+        int,
+        typer.Option(
+            "--turns",
+            min=1,
+            max=20,
+            help="Run a conversation of this many turns (in memory, nothing is stored).",
+        ),
+    ] = 1,
 ) -> None:
     """Benchmark a local request and print metadata only."""
 
@@ -2342,6 +2365,19 @@ def benchmark(
                 if selected_knowledge and not no_knowledge
                 else None
             )
+            if turns > 1:
+                data = await _benchmark_conversation(
+                    settings,
+                    service,
+                    prompt,
+                    turns=turns,
+                    model=model,
+                    max_tokens=max_tokens,
+                    knowledge_request=knowledge_request,
+                )
+                data["total_wall_ms"] = int((time.perf_counter() - started) * 1000)
+                _print_json(data)
+                return 0 if data["success"] else 1
             response = await service.chat(
                 ChatRequest(
                     messages=[ChatMessage(role="user", content=prompt)],
@@ -2632,6 +2668,13 @@ def cloud_preview(
     knowledge_mode: Annotated[str, typer.Option("--knowledge-mode")] = "hybrid",
     knowledge_top_k: Annotated[int | None, typer.Option("--knowledge-top-k")] = None,
     sensitivity: Annotated[str, typer.Option("--sensitivity")] = "private",
+    conversation: Annotated[
+        str | None,
+        typer.Option(
+            "--conversation",
+            help="Include the history of this conversation id (or 'last') in the preview.",
+        ),
+    ] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """Show redacted cloud context and policy decisions without inference."""
@@ -2649,17 +2692,42 @@ def cloud_preview(
                 if knowledge
                 else None
             )
-            response = await service.cloud_preview(
-                ChatRequest(
-                    messages=[ChatMessage(role="user", content=prompt)],
-                    force_model=model,
-                    execution_mode=mode,
-                    allow_cloud=allow_cloud,
-                    allow_knowledge_cloud=allow_knowledge_cloud,
-                    sensitivity=sensitivity,
-                    knowledge=knowledge_request,
+            if conversation is not None:
+                from einheri.api.schemas import ConversationTurnOptions
+                from einheri.orchestration.conversations import ConversationService
+
+                conversations = ConversationService(
+                    settings, _conversation_repository(settings), service
                 )
-            )
+                try:
+                    conversation_id = _resolve_conversation_id(conversations, conversation)
+                    response = await conversations.cloud_preview(
+                        conversation_id,
+                        ConversationTurnOptions(
+                            model=model,
+                            execution_mode=mode,
+                            allow_cloud=allow_cloud,
+                            allow_knowledge_cloud=allow_knowledge_cloud,
+                            sensitivity=sensitivity,
+                            knowledge=knowledge_request,
+                        ),
+                        content=prompt,
+                    )
+                except OrchestrationError as exc:
+                    _print_cli_error(exc)
+                    return 1
+            else:
+                response = await service.cloud_preview(
+                    ChatRequest(
+                        messages=[ChatMessage(role="user", content=prompt)],
+                        force_model=model,
+                        execution_mode=mode,
+                        allow_cloud=allow_cloud,
+                        allow_knowledge_cloud=allow_knowledge_cloud,
+                        sensitivity=sensitivity,
+                        knowledge=knowledge_request,
+                    )
+                )
         finally:
             await provider.close()
         if as_json:
@@ -3352,6 +3420,551 @@ def doctor(as_json: Annotated[bool, typer.Option("--json")] = False) -> None:
         return 0 if overall in {"PASS", "WARN"} else 1
 
     raise typer.Exit(asyncio.run(run()))
+
+
+async def _benchmark_conversation(
+    settings: Settings,
+    service,
+    prompt: str,
+    *,
+    turns: int,
+    model: str | None,
+    max_tokens: int,
+    knowledge_request,
+) -> dict:
+    from einheri.api.schemas import ConversationTurnOptions
+    from einheri.orchestration.conversations import ConversationService
+    from einheri.storage.conversations import ConversationRepository
+
+    conversations = ConversationService(settings, ConversationRepository.in_memory(), service)
+    conversation_id = conversations.create(model_alias=model).conversation_id
+    options = ConversationTurnOptions(
+        model=model,
+        temperature=0,
+        max_tokens=max_tokens,
+        knowledge=knowledge_request,
+    )
+    rows: list[dict] = []
+    for index in range(turns):
+        content = (
+            prompt if index == 0 else BENCHMARK_FOLLOW_UPS[(index - 1) % len(BENCHMARK_FOLLOW_UPS)]
+        )
+        turn_started = time.perf_counter()
+        turn = conversations.start_turn(
+            conversation_id,
+            options,
+            content=content,
+            request_id=f"cli-benchmark-{index + 1}",
+            extra_metadata={"benchmark": True},
+        )
+        response: dict | None = None
+        error: dict | None = None
+        async for event in turn.events():
+            if event.get("event") == "response.completed":
+                response = event.get("response")
+            elif event.get("event") == "response.error":
+                error = event.get("error")
+        row: dict = {
+            "turn": index + 1,
+            "history_sent": turn.history.sent,
+            "history_dropped": turn.history.dropped,
+            "wall_ms": int((time.perf_counter() - turn_started) * 1000),
+        }
+        if error is not None or not isinstance(response, dict):
+            row["error"] = error
+            rows.append(row)
+            return {"success": False, "turns": rows}
+        timing = response.get("timing") or {}
+        row.update(
+            {
+                "model_alias": response.get("model_alias"),
+                "first_token_ms": timing.get("first_token_ms"),
+                "total_ms": timing.get("total_ms"),
+                "ollama_prompt_eval_count": timing.get("ollama_prompt_eval_count"),
+                "ollama_prompt_eval_duration_ms": timing.get("ollama_prompt_eval_duration_ms"),
+                "ollama_eval_count": timing.get("ollama_eval_count"),
+                "ollama_load_duration_ms": timing.get("ollama_load_duration_ms"),
+            }
+        )
+        rows.append(row)
+    return {"success": True, "turns": rows}
+
+
+CHAT_HELP = """Commands:
+  /help          Show this help.
+  /new           Start a new conversation.
+  /retry         Regenerate the last reply. The previous reply stays as a branch.
+  /edit TEXT     Replace your last message with TEXT. The original stays as a branch.
+  /title TEXT    Rename this conversation.
+  /id            Show the conversation id.
+  /exit          Leave the chat. Ctrl-D also works.
+Ctrl-C while a reply is streaming stops it and keeps the partial text."""
+
+CHAT_PLAIN_MAX_TOKENS = 512
+BENCHMARK_FOLLOW_UPS = (
+    "Add one more relevant detail in one sentence.",
+    "What is the main trade-off? One sentence.",
+    "Give one practical example in one sentence.",
+    "Summarize our conversation in two short sentences.",
+)
+
+
+def _conversation_repository(settings: Settings):
+    from einheri.storage.conversations import ConversationRepository
+
+    return ConversationRepository(settings.storage.database_path)
+
+
+def _conversation_admin(settings: Settings):
+    from einheri.orchestration.conversations import ConversationService
+
+    return ConversationService(settings, _conversation_repository(settings))
+
+
+def _resolve_conversation_id(conversations, reference: str) -> str:
+    if reference == "last":
+        items, _ = conversations.list(limit=1)
+        if not items:
+            raise OrchestrationError("CONVERSATION_NOT_FOUND", "There are no conversations yet.")
+        return items[0].conversation_id
+    return conversations.get(reference).conversation_id
+
+
+def _print_cli_error(exc: OrchestrationError) -> None:
+    _print_json(
+        {
+            "error": {
+                "code": exc.code,
+                "message": exc.message,
+                "request_id": "cli",
+                "details": exc.details,
+            }
+        }
+    )
+
+
+async def _run_chat_turn(conversations, conversation_id: str, options, **turn_args):
+    import signal
+    from uuid import uuid4
+
+    try:
+        turn = conversations.start_turn(
+            conversation_id,
+            options,
+            request_id=f"cli-chat-{uuid4()}",
+            **turn_args,
+        )
+    except OrchestrationError as exc:
+        typer.echo(f"error: {exc.code}: {exc.message}", err=True)
+        return None
+    loop = asyncio.get_running_loop()
+    handler_installed = False
+    try:
+        loop.add_signal_handler(signal.SIGINT, turn.cancel)
+        handler_installed = True
+    except (NotImplementedError, RuntimeError, ValueError):
+        pass
+    try:
+        async for event in turn.events():
+            name = event.get("event")
+            if name == "conversation.turn.started":
+                history = event.get("history") or {}
+                if history.get("dropped"):
+                    typer.echo(
+                        f"history: sent {history.get('sent')} of "
+                        f"{history.get('available')} earlier messages",
+                        err=True,
+                    )
+            elif name == "knowledge.status":
+                info = event.get("knowledge")
+                if isinstance(info, dict):
+                    typer.echo(
+                        f"knowledge: {info.get('evidence_selected', 0)}/"
+                        f"{info.get('evidence_available', 0)} evidence",
+                        err=True,
+                    )
+            elif name == "tool.completed":
+                tool = event.get("tool")
+                if isinstance(tool, dict):
+                    typer.echo(
+                        f"tool: {tool.get('tool_name')} status: {tool.get('status')}", err=True
+                    )
+            elif name == "response.delta":
+                typer.echo(event.get("delta") or "", nl=False)
+            elif name == "response.error":
+                error = event.get("error") or {}
+                typer.echo(f"\nerror: {error.get('code')}: {error.get('message')}", err=True)
+            elif name == "conversation.turn.cancelled":
+                typer.echo("\n[stopped]", err=True)
+    finally:
+        if handler_installed:
+            loop.remove_signal_handler(signal.SIGINT)
+    typer.echo("")
+    return turn.assistant_message
+
+
+@app.command()
+def chat(
+    new: Annotated[bool, typer.Option("--new", help="Start a new conversation.")] = False,
+    resume: Annotated[
+        str | None,
+        typer.Option("--resume", help="Conversation id to continue, or 'last'."),
+    ] = None,
+    model: Annotated[str | None, typer.Option("--model")] = None,
+    mode: Annotated[str, typer.Option("--mode")] = "local_only",
+    allow_cloud: Annotated[bool, typer.Option("--allow-cloud")] = False,
+    allow_knowledge_cloud: Annotated[bool, typer.Option("--allow-knowledge-cloud")] = False,
+    knowledge: Annotated[list[str] | None, typer.Option("--knowledge")] = None,
+    no_knowledge: Annotated[bool, typer.Option("--no-knowledge")] = False,
+    sensitivity: Annotated[str, typer.Option("--sensitivity")] = "private",
+    tools: Annotated[bool, typer.Option("--tools")] = False,
+    allow_mutations: Annotated[
+        bool,
+        typer.Option(
+            "--allow-mutations",
+            help="Expose mutating tools; every mutation still requires approval.",
+        ),
+    ] = False,
+    temperature: Annotated[float | None, typer.Option("--temperature")] = None,
+    max_tokens: Annotated[int | None, typer.Option("--max-tokens", min=1)] = None,
+) -> None:
+    """Interactive chat that keeps conversation history (`ein ask` stays one-shot)."""
+
+    async def run() -> int:
+        from einheri.api.schemas import ConversationTurnOptions
+        from einheri.orchestration.conversations import ConversationService
+        from einheri.storage.conversations import ConversationRepository
+
+        if new and resume:
+            typer.echo("--new cannot be combined with --resume", err=True)
+            return 2
+        if no_knowledge and knowledge:
+            typer.echo("--no-knowledge cannot be combined with --knowledge", err=True)
+            return 2
+        settings = load_settings()
+        persistent = settings.conversations.enabled
+        repository = (
+            ConversationRepository(settings.storage.database_path)
+            if persistent
+            else ConversationRepository.in_memory()
+        )
+        if not persistent:
+            if resume:
+                typer.echo(
+                    "Conversation history is disabled (EINHERI_CONVERSATIONS_ENABLED=false); "
+                    "nothing to resume.",
+                    err=True,
+                )
+                return 1
+            typer.echo(
+                "Conversation history is disabled (EINHERI_CONVERSATIONS_ENABLED=false). "
+                "This chat is kept in memory only and is not saved.",
+                err=True,
+            )
+        workspace = None if knowledge or no_knowledge else _resolve_workspace(settings)
+        selected_knowledge = knowledge
+        if workspace is not None:
+            freshness_service, freshness_provider = _new_knowledge_service(settings)
+            try:
+                freshness = freshness_service.freshness(
+                    workspace.collection_id, workspace.canonical_root
+                )
+            finally:
+                await freshness_provider.close()
+            if freshness["state"] in {"STALE", "ERROR"}:
+                typer.echo(
+                    "Workspace knowledge is not fresh; chatting without it. "
+                    "Run `ein index` to refresh.",
+                    err=True,
+                )
+            else:
+                selected_knowledge = [workspace.collection_id]
+        knowledge_request = (
+            KnowledgeRequest(
+                collections=selected_knowledge,
+                top_k=INTERACTIVE_GROUNDED_TOP_K,
+                context_max_chars=INTERACTIVE_GROUNDED_CONTEXT_CHARS,
+                max_chunks_per_source=INTERACTIVE_GROUNDED_MAX_CHUNKS_PER_SOURCE,
+            )
+            if selected_knowledge and not no_knowledge
+            else None
+        )
+        option_values: dict = {
+            "model": model,
+            "execution_mode": mode,
+            "allow_cloud": allow_cloud,
+            "allow_knowledge_cloud": allow_knowledge_cloud,
+            "sensitivity": sensitivity,
+            "knowledge": knowledge_request,
+            "tools_enabled": tools,
+            "allow_mutations": allow_mutations,
+            "max_tokens": max_tokens
+            or (INTERACTIVE_GROUNDED_MAX_TOKENS if knowledge_request else CHAT_PLAIN_MAX_TOKENS),
+        }
+        if temperature is not None:
+            option_values["temperature"] = temperature
+        try:
+            options = ConversationTurnOptions(**option_values)
+        except ValidationError as exc:
+            typer.echo(f"Invalid chat options: {exc.errors(include_input=False)}", err=True)
+            return 2
+        extra_metadata: dict = {"client_surface": "cli_chat"}
+        if workspace is not None:
+            extra_metadata.update(
+                {
+                    "workspace_id": workspace.workspace_id,
+                    "caller_cwd": _invocation_cwd().as_posix(),
+                }
+            )
+        service, provider = await _service(
+            settings,
+            include_knowledge=knowledge_request is not None,
+            include_tools=tools,
+        )
+        conversations = ConversationService(settings, repository, service)
+        try:
+            try:
+                if resume:
+                    conversation_id = _resolve_conversation_id(conversations, resume)
+                    conversation = conversations.get(conversation_id)
+                    typer.echo(
+                        f"Resuming: {conversation.title or '(untitled)'} [{conversation_id}]",
+                        err=True,
+                    )
+                    for message in conversations.messages(conversation_id)[-2:]:
+                        typer.echo(f"{message.role}> {message.content}")
+                else:
+                    conversation_id = conversations.create(
+                        workspace_id=(
+                            workspace.workspace_id if workspace is not None and persistent else None
+                        ),
+                        model_alias=model,
+                    ).conversation_id
+            except OrchestrationError as exc:
+                _print_cli_error(exc)
+                return 1
+            typer.echo("Type /help for commands, /exit to leave.", err=True)
+            while True:
+                try:
+                    line = input("you> ")
+                except (EOFError, KeyboardInterrupt):
+                    typer.echo("")
+                    break
+                text = line.strip()
+                if not text:
+                    continue
+                if text.startswith("/"):
+                    command, _, argument = text.partition(" ")
+                    argument = argument.strip()
+                    if command in {"/exit", "/quit"}:
+                        break
+                    if command == "/help":
+                        typer.echo(CHAT_HELP)
+                    elif command == "/id":
+                        typer.echo(conversation_id)
+                    elif command == "/new":
+                        conversation_id = conversations.create(
+                            workspace_id=(
+                                workspace.workspace_id
+                                if workspace is not None and persistent
+                                else None
+                            ),
+                            model_alias=model,
+                        ).conversation_id
+                        typer.echo(f"New conversation [{conversation_id}]", err=True)
+                    elif command == "/title":
+                        if not argument:
+                            typer.echo("Usage: /title TEXT", err=True)
+                            continue
+                        conversations.update(conversation_id, title=argument)
+                    elif command == "/retry":
+                        branch = conversations.messages(conversation_id)
+                        if not branch:
+                            typer.echo("Nothing to retry yet.", err=True)
+                            continue
+                        typer.echo("assistant> ", nl=False)
+                        await _run_chat_turn(
+                            conversations,
+                            conversation_id,
+                            options,
+                            regenerate=branch[-1].message_id,
+                            extra_metadata=extra_metadata,
+                        )
+                    elif command == "/edit":
+                        if not argument:
+                            typer.echo("Usage: /edit TEXT", err=True)
+                            continue
+                        users = [
+                            message
+                            for message in conversations.messages(conversation_id)
+                            if message.role == "user"
+                        ]
+                        if not users:
+                            typer.echo("Nothing to edit yet.", err=True)
+                            continue
+                        typer.echo("assistant> ", nl=False)
+                        await _run_chat_turn(
+                            conversations,
+                            conversation_id,
+                            options,
+                            content=argument,
+                            edit_of=users[-1].message_id,
+                            extra_metadata=extra_metadata,
+                        )
+                    else:
+                        typer.echo(f"Unknown command {command}. Type /help.", err=True)
+                    continue
+                typer.echo("assistant> ", nl=False)
+                await _run_chat_turn(
+                    conversations,
+                    conversation_id,
+                    options,
+                    content=text,
+                    extra_metadata=extra_metadata,
+                )
+        finally:
+            await provider.close()
+        if persistent:
+            typer.echo(
+                f"Saved conversation {conversation_id}. "
+                f"Resume with: ein chat --resume {conversation_id}",
+                err=True,
+            )
+        return 0
+
+    raise typer.Exit(asyncio.run(run()))
+
+
+@conversations_app.command("list")
+def conversations_list(
+    limit: Annotated[int, typer.Option("--limit", min=1, max=100)] = 20,
+    archived: Annotated[bool, typer.Option("--archived", help="List archived ones.")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """List stored conversations, pinned first, most recent next."""
+    conversations = _conversation_admin(load_settings())
+    items, next_cursor = conversations.list(limit=limit, archived=archived)
+    if as_json:
+        _print_json(
+            {"conversations": [item.to_dict() for item in items], "next_cursor": next_cursor}
+        )
+        return
+    for item in items:
+        pin = "*" if item.pinned else " "
+        typer.echo(
+            f"{item.conversation_id} {pin} {item.updated_at[:19]} "
+            f"{item.message_count:>4} msgs  {item.title or '(untitled)'}"
+        )
+
+
+@conversations_app.command("show")
+def conversations_show(
+    conversation: Annotated[str, typer.Argument(help="Conversation id, or 'last'.")],
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Show the active branch of a conversation."""
+    conversations = _conversation_admin(load_settings())
+    try:
+        conversation_id = _resolve_conversation_id(conversations, conversation)
+        item = conversations.get(conversation_id)
+        messages = conversations.messages(conversation_id)
+    except OrchestrationError as exc:
+        _print_cli_error(exc)
+        raise typer.Exit(1) from exc
+    if as_json:
+        _print_json(
+            {
+                "conversation": item.to_dict(),
+                "messages": [message.to_dict() for message in messages],
+            }
+        )
+        return
+    typer.echo(f"{item.title or '(untitled)'} [{item.conversation_id}]")
+    for message in messages:
+        status = "" if message.status == "complete" else f" ({message.status})"
+        branches = (
+            f" [branch {message.sibling_ids.index(message.message_id) + 1}"
+            f"/{len(message.sibling_ids)}]"
+            if len(message.sibling_ids) > 1
+            else ""
+        )
+        typer.echo(f"\n{message.role}{status}{branches}>")
+        typer.echo(message.content)
+
+
+@conversations_app.command("rename")
+def conversations_rename(
+    conversation: Annotated[str, typer.Argument(help="Conversation id, or 'last'.")],
+    title: Annotated[str, typer.Argument(help="New title.")],
+) -> None:
+    """Rename a conversation."""
+    conversations = _conversation_admin(load_settings())
+    try:
+        conversation_id = _resolve_conversation_id(conversations, conversation)
+        if not title.strip():
+            raise OrchestrationError("INVALID_REQUEST", "Title cannot be blank.")
+        item = conversations.update(conversation_id, title=title.strip())
+    except OrchestrationError as exc:
+        _print_cli_error(exc)
+        raise typer.Exit(1) from exc
+    typer.echo(f"{item.conversation_id} {item.title}")
+
+
+@conversations_app.command("delete")
+def conversations_delete(
+    conversation: Annotated[str | None, typer.Argument(help="Conversation id, or 'last'.")] = None,
+    delete_all: Annotated[bool, typer.Option("--all", help="Delete every conversation.")] = False,
+    yes: Annotated[bool, typer.Option("--yes", help="Confirm the hard delete.")] = False,
+) -> None:
+    """Permanently delete a conversation, or all of them with --all."""
+    if (conversation is None) == (not delete_all):
+        typer.echo("Give a conversation id or --all.", err=True)
+        raise typer.Exit(2)
+    if not yes:
+        typer.echo(
+            "Deletion is permanent. Re-run with --yes to confirm. "
+            "Existing backups still contain the text.",
+            err=True,
+        )
+        raise typer.Exit(2)
+    conversations = _conversation_admin(load_settings())
+    try:
+        if delete_all:
+            count = conversations.delete_all()
+            typer.echo(f"deleted {count} conversations")
+            return
+        conversation_id = _resolve_conversation_id(conversations, conversation or "")
+        conversations.delete(conversation_id)
+    except OrchestrationError as exc:
+        _print_cli_error(exc)
+        raise typer.Exit(1) from exc
+    typer.echo(f"deleted {conversation_id}")
+
+
+@conversations_app.command("export")
+def conversations_export(
+    conversation: Annotated[str, typer.Argument(help="Conversation id, or 'last'.")],
+    export_format: Annotated[
+        str, typer.Option("--format", help="json (all branches) or markdown (active branch).")
+    ] = "markdown",
+    output: Annotated[Path | None, typer.Option("--output", "-o")] = None,
+) -> None:
+    """Export a conversation as JSON or Markdown."""
+    conversations = _conversation_admin(load_settings())
+    try:
+        conversation_id = _resolve_conversation_id(conversations, conversation)
+        exported = conversations.export(conversation_id, export_format)
+    except OrchestrationError as exc:
+        _print_cli_error(exc)
+        raise typer.Exit(1) from exc
+    text = exported if isinstance(exported, str) else json.dumps(exported, indent=2) + "\n"
+    if output is None:
+        typer.echo(text, nl=False)
+        return
+    descriptor = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    typer.echo(str(output), err=True)
 
 
 if __name__ == "__main__":
