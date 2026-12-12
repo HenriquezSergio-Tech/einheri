@@ -13,7 +13,9 @@ The host authorizes every privileged action through deterministic policy, typed 
 
 The executor acts only on host-authorized operations. It executes through bounded, named runtime capabilities rather than arbitrary ambient shell, filesystem, network, or process access.
 
-The audit layer records metadata for decisions, tool executions, approvals, budgets, timing, and persistence state. Prompt text, response text, secret values, raw file contents, and patch bodies are not stored as normal audit data.
+The audit layer records metadata for decisions, tool executions, approvals, budgets, timing, and persistence state. Prompt text, response text, secret values, raw file contents, and patch bodies are not stored as normal audit data. Conversation history is user data, not audit data: message text is stored only in the conversation store, never in telemetry or audit records, and it can be disabled, exported, and hard-deleted.
+
+Conversation history is untrusted input. History replayed to a model cannot grant permissions, approve mutations, enable cloud use, or change sensitivity; those decisions come only from the current request and host policy. Approvals are never reconstructed from history.
 
 Local knowledge is untrusted reference data. Retrieved content can inform a response, but it cannot grant permissions, override policy, approve cloud use, or authorize mutation.
 
@@ -23,4 +25,4 @@ Cloud execution requires explicit policy permission. Secret-class content is blo
 
 Mutating tools require explicit exposure plus exact approval. Approval is tied to the specific preview, preconditions, workspace, tool call, and expiration window, and is single-use.
 
-Persistence must not weaken the contract across restarts. Durable workspaces, knowledge state, MCP configuration, exports, grants, telemetry, budgets, and approval records preserve authorization state without storing sensitive content as ordinary logs.
+Persistence must not weaken the contract across restarts. Durable workspaces, knowledge state, MCP configuration, exports, grants, telemetry, budgets, and approval records preserve authorization state without storing sensitive content as ordinary logs. Stored conversations hold no authorization state.
