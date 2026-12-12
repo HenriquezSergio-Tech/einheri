@@ -111,3 +111,66 @@ curl -N http://127.0.0.1:8090/v1/chat/stream \
 
 Native streaming emits server-sent events such as `response.started`,
 `response.delta`, and `response.completed`.
+
+## Conversations
+
+Conversations keep history on the server. Each turn sends only the new message; Einheri
+replays the active branch, oldest turns dropped first to fit the model's context budget.
+History is stored by default. Set `EINHERI_CONVERSATIONS_ENABLED=false` to turn it off, in
+which case these routes return `403 CONVERSATIONS_DISABLED`.
+
+These routes follow the same [request requirements](#request-requirements) as every
+other route. `POST /v1/conversations/{id}/cancel` takes no body.
+
+Create a conversation:
+
+```bash
+curl -s http://127.0.0.1:8090/v1/conversations \
+  -H 'content-type: application/json' \
+  -d '{"title": "Release notes", "model_alias": "local-fast"}'
+```
+
+Send a message and stream the reply:
+
+```bash
+curl -N http://127.0.0.1:8090/v1/conversations/$ID/messages \
+  -H 'content-type: application/json' \
+  -d '{"content": "Draft a two-line summary."}'
+```
+
+The stream starts with `conversation.turn.started` (message ids and history counts). The
+usual `response.started`, `knowledge.status`, `tool.completed`, `response.delta`, and
+`response.completed` events follow. It ends with `conversation.turn.completed`,
+`conversation.turn.cancelled`, or `conversation.turn.failed`, which carries the stored
+assistant message. A failure also emits `response.error`.
+
+Turn options apply to that turn only and are never stored: `model`, `execution_mode`,
+`allow_cloud`, `allow_knowledge_cloud`, `sensitivity`, `knowledge`, `tools_enabled`,
+`allow_mutations`, `temperature`, `max_tokens`, `task_type`. A conversation never
+remembers that an earlier turn allowed cloud use.
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /v1/conversations` | Create. Optional `title`, `workspace` (id, name, or root), `model_alias` |
+| `GET /v1/conversations?limit=20&cursor=&archived=false` | List, pinned first. Follow `next_cursor` |
+| `GET /v1/conversations/{id}` | Get one, including `busy` |
+| `PATCH /v1/conversations/{id}` | `title`, `pinned`, `archived`, `model_alias`, `active_leaf_id` |
+| `DELETE /v1/conversations/{id}` | Hard delete |
+| `DELETE /v1/conversations?confirm=delete-all` | Hard delete every conversation |
+| `GET /v1/conversations/{id}/messages` | Active branch, root first. Each message has `sibling_ids` |
+| `POST /v1/conversations/{id}/messages` | `content`, optional `edit_of` (a user message id), turn options. SSE |
+| `POST /v1/conversations/{id}/messages/{message_id}/regenerate` | Turn options. SSE |
+| `POST /v1/conversations/{id}/cancel` | Stop the in-flight turn |
+| `POST /v1/conversations/{id}/cloud-preview` | Redacted cloud preview, history included |
+| `GET /v1/conversations/{id}/export?format=json` | Whole tree. `format=markdown` gives the active branch |
+
+Edits and regenerations create branches: the earlier message stays and becomes a
+sibling. Switch branches with `PATCH active_leaf_id`. One turn runs at a time per
+conversation. A second turn gets `409 CONVERSATION_BUSY`.
+
+Cancelling, or disconnecting during a local streaming turn, keeps the text streamed so
+far with status `cancelled`. Cloud and tool turns finish their in-flight call first, so
+the budget settles and tool records close, then store the result as `cancelled`.
+
+The OpenAI-compatible endpoint stays stateless. See
+[OpenAI-compatible API](openai-compatible.md).

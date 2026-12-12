@@ -16,6 +16,8 @@ from einheri.api.errors import (
 )
 from einheri.api.routes_chat import get_service_dependency
 from einheri.api.routes_chat import router as chat_router
+from einheri.api.routes_conversations import get_conversation_service_dependency
+from einheri.api.routes_conversations import router as conversations_router
 from einheri.api.routes_health import (
     get_cloud_provider_dependency,
     get_metrics_service_dependency,
@@ -39,9 +41,11 @@ from einheri.knowledge.service import KnowledgeService
 from einheri.logging import configure_logging
 from einheri.mcp_gateway.session_manager import McpSessionManager
 from einheri.mcp_gateway.tools import close_mcp_runtime_sessions, import_mcp_tools
+from einheri.orchestration.conversations import ConversationService
 from einheri.orchestration.service import OrchestrationError, OrchestrationService
 from einheri.providers.litellm import LiteLLMProvider
 from einheri.providers.ollama import OllamaProvider
+from einheri.storage.conversations import ConversationRepository
 from einheri.storage.knowledge import KnowledgeRepository
 from einheri.storage.repository import TelemetryRepository
 from einheri.storage.tools import ToolApprovalRepository, ToolExecutionRepository
@@ -104,6 +108,7 @@ def create_app() -> FastAPI:
         app.state.provider = provider
         app.state.cloud_provider = cloud_provider
         app.state.service = service
+        app.state.conversations = _conversation_service(settings, service)
         app.state.knowledge_service = knowledge_service
         app.state.mcp_session_manager = mcp_session_manager
         yield
@@ -153,8 +158,22 @@ def create_test_app(settings, provider, cloud_provider=None) -> FastAPI:
         tool_executor,
     )
     api.state.knowledge_service = knowledge_service
+    api.state.conversations = _conversation_service(settings, api.state.service)
     _install_routes(api)
     return api
+
+
+def _conversation_service(
+    settings,
+    service: OrchestrationService,
+) -> ConversationService | None:
+    if not settings.conversations.enabled:
+        return None
+    return ConversationService(
+        settings,
+        ConversationRepository(settings.storage.database_path),
+        service,
+    )
 
 
 def _install_routes(api: FastAPI) -> None:
@@ -199,6 +218,9 @@ def _install_routes(api: FastAPI) -> None:
     async def _knowledge_service(request: Request):
         return request.app.state.knowledge_service
 
+    async def _conversations(request: Request):
+        return getattr(request.app.state, "conversations", None)
+
     api.dependency_overrides[get_settings_dependency] = _settings
     api.dependency_overrides[get_provider_dependency] = _provider
     api.dependency_overrides[get_cloud_provider_dependency] = _cloud_provider
@@ -208,6 +230,7 @@ def _install_routes(api: FastAPI) -> None:
     api.dependency_overrides[get_knowledge_service_dependency] = _knowledge_service
     api.dependency_overrides[get_workspace_settings_dependency] = _settings
     api.dependency_overrides[get_workspace_knowledge_dependency] = _knowledge_service
+    api.dependency_overrides[get_conversation_service_dependency] = _conversations
     api.add_exception_handler(OrchestrationError, orchestration_exception_handler)
     api.add_exception_handler(RequestValidationError, validation_exception_handler)
     api.include_router(health_router)
@@ -215,6 +238,7 @@ def _install_routes(api: FastAPI) -> None:
     api.include_router(knowledge_router)
     api.include_router(workspace_router)
     api.include_router(tools_router)
+    api.include_router(conversations_router)
 
     @api.get("/internal/ai/healthz")
     async def internal_healthz() -> dict[str, str]:
