@@ -26,26 +26,26 @@ There are two ways to install. Use **A** to run Einheri and **B** to work on its
 ### A. Install a release wheel (recommended)
 
 Download the wheel and its checksums from the
-[v0.1.1 release](https://github.com/henriquezsergio728-tech/einheri/releases/tag/v0.1.1),
+[v0.1.2 release](https://github.com/henriquezsergio728-tech/einheri/releases/tag/v0.1.2),
 then verify the wheel before installing it:
 
 ```bash
 mkdir -p ~/einheri-release && cd ~/einheri-release
-curl -fLO https://github.com/henriquezsergio728-tech/einheri/releases/download/v0.1.1/einheri-0.1.1-py3-none-any.whl
-curl -fLO https://github.com/henriquezsergio728-tech/einheri/releases/download/v0.1.1/SHA256SUMS
+curl -fLO https://github.com/henriquezsergio728-tech/einheri/releases/download/v0.1.2/einheri-0.1.2-py3-none-any.whl
+curl -fLO https://github.com/henriquezsergio728-tech/einheri/releases/download/v0.1.2/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-Expected output: `einheri-0.1.1-py3-none-any.whl: OK`. Do not install the wheel if the check
+Expected output: `einheri-0.1.2-py3-none-any.whl: OK`. Do not install the wheel if the check
 fails. `--ignore-missing` skips the sdist and SBOM entries that you did not download.
 
 Install it as an isolated tool and check that it works:
 
 ```bash
-uv tool install ~/einheri-release/einheri-0.1.1-py3-none-any.whl && ein --version
+uv tool install ~/einheri-release/einheri-0.1.2-py3-none-any.whl && ein --version
 ```
 
-Expected output: `einheri 0.1.1`.
+Expected output: `einheri 0.1.2`.
 
 - Einheri releases are currently marked as prereleases, and GitHub's
   `releases/latest/download/...` URLs skip prereleases. Use the versioned URLs above.

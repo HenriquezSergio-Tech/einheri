@@ -51,7 +51,9 @@ def transport(settings, cloud_provider=None) -> httpx.ASGITransport:
 
 @pytest.mark.asyncio
 async def test_offline_profile_rejects_cloud_request(settings):
-    async with httpx.AsyncClient(transport=transport(settings), base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport(settings), base_url="http://127.0.0.1:8090"
+    ) as client:
         response = await client.post(
             "/v1/chat",
             json={
@@ -67,7 +69,9 @@ async def test_offline_profile_rejects_cloud_request(settings):
 @pytest.mark.asyncio
 async def test_cloud_direct_requires_allow_cloud(tmp_path):
     settings = hybrid_settings(tmp_path)
-    async with httpx.AsyncClient(transport=transport(settings), base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport(settings), base_url="http://127.0.0.1:8090"
+    ) as client:
         response = await client.post(
             "/v1/chat",
             json={
@@ -84,7 +88,7 @@ async def test_cloud_preview_redacts_and_does_not_call_provider(tmp_path):
     settings = hybrid_settings(tmp_path)
     cloud = FakeCloudProvider()
     async with httpx.AsyncClient(
-        transport=transport(settings, cloud), base_url="http://test"
+        transport=transport(settings, cloud), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/cloud/preview",
@@ -107,7 +111,7 @@ async def test_cloud_direct_sends_redacted_content_and_charges_unknown_cost(tmp_
     settings = hybrid_settings(tmp_path)
     cloud = FakeCloudProvider(actual_cost_usd=None)
     async with httpx.AsyncClient(
-        transport=transport(settings, cloud), base_url="http://test"
+        transport=transport(settings, cloud), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -134,7 +138,7 @@ async def test_untrusted_provider_reported_cost_is_telemetry_not_settlement(tmp_
     settings = hybrid_settings(tmp_path)
     cloud = FakeCloudProvider(provider_reported_cost_usd=0.000014)
     async with httpx.AsyncClient(
-        transport=transport(settings, cloud), base_url="http://test"
+        transport=transport(settings, cloud), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -167,7 +171,7 @@ async def test_trusted_provider_reported_cost_is_used_for_settlement(tmp_path):
     settings = hybrid_settings(tmp_path, trust_litellm_reported_cost=True)
     cloud = FakeCloudProvider(provider_reported_cost_usd=0.000014)
     async with httpx.AsyncClient(
-        transport=transport(settings, cloud), base_url="http://test"
+        transport=transport(settings, cloud), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -197,7 +201,9 @@ async def test_trusted_provider_reported_cost_is_used_for_settlement(tmp_path):
 @pytest.mark.asyncio
 async def test_secret_sensitivity_blocks_cloud(tmp_path):
     settings = hybrid_settings(tmp_path)
-    async with httpx.AsyncClient(transport=transport(settings), base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport(settings), base_url="http://127.0.0.1:8090"
+    ) as client:
         response = await client.post(
             "/v1/chat",
             json={
@@ -216,7 +222,7 @@ async def test_manual_local_first_does_not_auto_escalate(tmp_path):
     settings = hybrid_settings(tmp_path, escalation_mode="manual")
     cloud = FakeCloudProvider()
     async with httpx.AsyncClient(
-        transport=transport(settings, cloud), base_url="http://test"
+        transport=transport(settings, cloud), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -245,7 +251,7 @@ async def test_auto_local_first_escalates_by_complexity(tmp_path):
     settings = hybrid_settings(tmp_path, escalation_mode="auto")
     cloud = FakeCloudProvider(actual_cost_usd=0.01)
     async with httpx.AsyncClient(
-        transport=transport(settings, cloud), base_url="http://test"
+        transport=transport(settings, cloud), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -274,7 +280,7 @@ async def test_hybrid_ready_degraded_when_gateway_down(tmp_path):
     settings = hybrid_settings(tmp_path)
     cloud = FakeCloudProvider(reachable=False)
     async with httpx.AsyncClient(
-        transport=transport(settings, cloud), base_url="http://test"
+        transport=transport(settings, cloud), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.get("/ready")
     assert response.status_code == 200
@@ -287,7 +293,7 @@ async def test_cloud_review_exactly_one_cloud_call(tmp_path):
     settings = hybrid_settings(tmp_path)
     cloud = FakeCloudProvider(actual_cost_usd=0.01)
     async with httpx.AsyncClient(
-        transport=transport(settings, cloud), base_url="http://test"
+        transport=transport(settings, cloud), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -310,7 +316,7 @@ async def test_cloud_failure_local_fallback(tmp_path):
     settings = hybrid_settings(tmp_path)
     cloud = FakeCloudProvider(fail=True)
     async with httpx.AsyncClient(
-        transport=transport(settings, cloud), base_url="http://test"
+        transport=transport(settings, cloud), base_url="http://127.0.0.1:8090"
     ) as client:
         fallback = await client.post(
             "/v1/chat",
@@ -352,7 +358,7 @@ async def test_missing_hard_pricing_ceiling_rejects_cloud_execution(tmp_path):
     )
     cloud = FakeCloudProvider()
     async with httpx.AsyncClient(
-        transport=transport(settings, cloud), base_url="http://test"
+        transport=transport(settings, cloud), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -372,7 +378,7 @@ async def test_requested_output_limit_above_alias_max_rejected(tmp_path):
     settings = hybrid_settings(tmp_path)
     cloud = FakeCloudProvider()
     async with httpx.AsyncClient(
-        transport=transport(settings, cloud), base_url="http://test"
+        transport=transport(settings, cloud), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -394,7 +400,7 @@ async def test_untrusted_cost_above_reservation_does_not_block_alias(tmp_path):
     settings = hybrid_settings(tmp_path)
     cloud = FakeCloudProvider(provider_reported_cost_usd=0.06)
     async with httpx.AsyncClient(
-        transport=transport(settings, cloud), base_url="http://test"
+        transport=transport(settings, cloud), base_url="http://127.0.0.1:8090"
     ) as client:
         first = await client.post(
             "/v1/chat",
@@ -434,7 +440,7 @@ async def test_trusted_actual_cost_above_reservation_blocks_alias_until_restart(
     settings = hybrid_settings(tmp_path, trust_litellm_reported_cost=True)
     cloud = FakeCloudProvider(provider_reported_cost_usd=0.06)
     async with httpx.AsyncClient(
-        transport=transport(settings, cloud), base_url="http://test"
+        transport=transport(settings, cloud), base_url="http://127.0.0.1:8090"
     ) as client:
         first = await client.post(
             "/v1/chat",
@@ -476,7 +482,7 @@ async def test_secret_absence_from_telemetry(tmp_path):
     settings = hybrid_settings(tmp_path)
     secret = "synthetic-secret-value"
     async with httpx.AsyncClient(
-        transport=transport(settings, FakeCloudProvider()), base_url="http://test"
+        transport=transport(settings, FakeCloudProvider()), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/cloud/preview",
@@ -500,7 +506,7 @@ async def test_secret_absence_from_logs(tmp_path, caplog):
     secret = "synthetic-secret-value"
     async with httpx.AsyncClient(
         transport=transport(settings, FakeCloudProvider(actual_cost_usd=0.01)),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         response = await client.post(
             "/v1/chat",

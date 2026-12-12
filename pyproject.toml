@@ -1,6 +1,6 @@
 [project]
 name = "einheri"
-version = "0.1.1"
+version = "0.1.2"
 description = "Governed, local-first AI runtime with host-authorized tools, knowledge, MCP, and APIs"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -22,7 +22,7 @@ classifiers = [
   "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
 dependencies = [
-  "fastapi>=0.115.0",
+  "fastapi>=0.141.1",
   "httpx>=0.27.0",
   "mcp>=2,<3",
   "pydantic>=2.8.0",

@@ -5,7 +5,7 @@ The Python SDK is an HTTP client for a running Einheri server.
 Install Einheri into your application environment from an approved wheel:
 
 ```bash
-python -m pip install ./einheri-0.1.1-py3-none-any.whl
+python -m pip install ./einheri-0.1.2-py3-none-any.whl
 ```
 
 Minimal use:

@@ -47,6 +47,31 @@ model without being allowed to use tools, and vice versa.
 Workspaces are explicit local roots. Remote clients cannot choose arbitrary local
 directories. Prompt content cannot expand workspace boundaries.
 
+## Native API Request Boundary
+
+The native HTTP API validates the `Host` and `Origin` headers of every request and
+requires JSON bodies for `POST`, `PUT` and `PATCH`. It applies to every route, including
+`/health`, `/ready` and `/metrics`:
+
+- `Host` must be loopback (`127.0.0.1`, `localhost`, `::1`, any port) or listed in
+  `EINHERI_API_ALLOWED_HOSTS`.
+- A request with an `Origin` header is rejected unless that origin is listed in
+  `EINHERI_API_ALLOWED_ORIGINS`. The list is empty by default, so no web origin can call
+  the API, including loopback origins.
+- A request body sent with `POST`, `PUT` or `PATCH` must be `application/json`. Einheri
+  checks this itself rather than relying on the content-type handling of the installed
+  FastAPI version.
+
+Clients that send no `Origin` header (the CLI, the Python SDK, `curl`, server-to-server
+callers) are unaffected when they address a loopback or allowed host. The boundary is not
+authentication: the native API has none, so keep `ein serve` bound to loopback and list
+only host names and origins you control. See
+[native API request requirements](../integrations/native-api.md#request-requirements).
+
+The MCP server's HTTP transport applies its own Host, Origin and content-type checks,
+configured with `EINHERI_MCP_SERVER_ALLOWED_HOSTS` and
+`EINHERI_MCP_SERVER_ALLOWED_ORIGINS`.
+
 ## Privacy and Redaction
 
 Telemetry avoids prompt text, raw tool output, workspace paths, secrets, and identity

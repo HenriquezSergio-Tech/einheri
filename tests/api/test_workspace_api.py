@@ -26,7 +26,7 @@ async def test_workspace_api_explicit_crud_and_index(tmp_path):
     app = _app(tmp_path)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         create = await client.post(
             "/v1/workspaces",

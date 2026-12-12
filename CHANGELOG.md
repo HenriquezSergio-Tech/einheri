@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+## 0.1.2 - 2026-12-12
+
+### Security
+
+- The native HTTP API now validates Host and Origin headers and requires JSON
+  request bodies.
+
+### Changed
+
+- Every native API route, including `/health`, `/ready` and `/metrics`, accepts only
+  loopback `Host` headers (`127.0.0.1`, `localhost`, `::1`, any port) and hosts listed in
+  the new `EINHERI_API_ALLOWED_HOSTS` setting. Other hosts receive `403`
+  `REQUEST_BOUNDARY_REJECTED`.
+- Requests that carry an `Origin` header are rejected unless the origin is listed in the
+  new `EINHERI_API_ALLOWED_ORIGINS` setting. None is listed by default. Requests without
+  an `Origin` header (CLI, Python SDK, `curl`, server-to-server) are unaffected.
+- `POST`, `PUT` and `PATCH` requests with a body must use `Content-Type:
+  application/json`.
+- Require `fastapi>=0.141.1`, the version the test suite runs against.
+
+### Upgrade notes
+
+- Deployments reached through a non-loopback host name must list it in
+  `EINHERI_API_ALLOWED_HOSTS`. This includes container aliases such as
+  `host.containers.internal` and `host.docker.internal`, and reverse proxies that forward
+  the public `Host` header. Publishing a container port on loopback
+  (`-p 127.0.0.1:8090:8090`) needs no change.
+- Browser front ends that call the API must list their origin in
+  `EINHERI_API_ALLOWED_ORIGINS`.
+- Clients that send form-encoded or `text/plain` bodies must switch to
+  `application/json`.
+- See [native API request requirements](docs/integrations/native-api.md#request-requirements).
+
 ## 0.1.1 - 2026-12-01
 
 ### Fixed

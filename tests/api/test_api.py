@@ -83,7 +83,7 @@ class SlowProvider(FakeProvider):
 async def test_health_does_not_require_ollama(settings):
     async with httpx.AsyncClient(
         transport=transport(settings, FakeProvider(reachable=False)),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         response = await client.get("/health")
     assert response.status_code == 200
@@ -92,7 +92,9 @@ async def test_health_does_not_require_ollama(settings):
 
 @pytest.mark.asyncio
 async def test_metrics_are_bounded_and_privacy_safe(settings):
-    async with httpx.AsyncClient(transport=transport(settings), base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport(settings), base_url="http://127.0.0.1:8090"
+    ) as client:
         response = await client.get("/metrics")
     assert response.status_code == 200
     text = response.text
@@ -116,7 +118,7 @@ async def test_model_backpressure_is_structured(settings):
     )
     async with httpx.AsyncClient(
         transport=transport(settings, SlowProvider()),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         first = asyncio.create_task(
             client.post("/v1/chat", json={"messages": [{"role": "user", "content": "one"}]})
@@ -136,7 +138,9 @@ async def test_model_backpressure_is_structured(settings):
 
 @pytest.mark.asyncio
 async def test_ready_success(settings):
-    async with httpx.AsyncClient(transport=transport(settings), base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport(settings), base_url="http://127.0.0.1:8090"
+    ) as client:
         response = await client.get("/ready")
     assert response.status_code == 200
     assert response.json()["status"] == "ready"
@@ -146,7 +150,7 @@ async def test_ready_success(settings):
 async def test_ready_failure_when_model_missing(settings):
     async with httpx.AsyncClient(
         transport=transport(settings, FakeProvider(models=["qwen3:4b-instruct"])),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         response = await client.get("/ready")
     assert response.status_code == 503
@@ -159,7 +163,7 @@ async def test_ready_failure_when_model_missing(settings):
 async def test_ready_degraded_when_provider_down_but_database_writable(settings):
     async with httpx.AsyncClient(
         transport=transport(settings, FakeProvider(reachable=False)),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         response = await client.get("/ready")
     assert response.status_code == 503
@@ -172,7 +176,9 @@ async def test_ready_degraded_when_provider_down_but_database_writable(settings)
 
 @pytest.mark.asyncio
 async def test_models(settings):
-    async with httpx.AsyncClient(transport=transport(settings), base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport(settings), base_url="http://127.0.0.1:8090"
+    ) as client:
         response = await client.get("/v1/models")
     assert response.status_code == 200
     body = response.json()
@@ -182,7 +188,9 @@ async def test_models(settings):
 
 @pytest.mark.asyncio
 async def test_tools_list_exposes_safe_specs(settings):
-    async with httpx.AsyncClient(transport=transport(settings), base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport(settings), base_url="http://127.0.0.1:8090"
+    ) as client:
         response = await client.get("/v1/tools")
 
     assert response.status_code == 200
@@ -220,7 +228,7 @@ async def test_chat_api_does_not_expose_mutating_tools_without_allow_mutations(s
     cloud = FakeCloudProvider()
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=create_test_app(settings, provider, cloud)),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -276,7 +284,7 @@ async def test_chat_api_never_auto_approves_noninteractive_mutation(settings, tm
     cloud = FakeCloudProvider()
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=create_test_app(settings, provider, cloud)),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -337,7 +345,9 @@ async def test_chat_api_never_auto_approves_noninteractive_mutation(settings, tm
 
 @pytest.mark.asyncio
 async def test_route(settings):
-    async with httpx.AsyncClient(transport=transport(settings), base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport(settings), base_url="http://127.0.0.1:8090"
+    ) as client:
         response = await client.post(
             "/v1/route",
             json={"prompt": "Review this event sourcing architecture", "task_type": "architecture"},
@@ -348,7 +358,9 @@ async def test_route(settings):
 
 @pytest.mark.asyncio
 async def test_chat_with_mocked_provider(settings):
-    async with httpx.AsyncClient(transport=transport(settings), base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport(settings), base_url="http://127.0.0.1:8090"
+    ) as client:
         response = await client.post(
             "/v1/chat",
             headers={"x-request-id": "req-1"},
@@ -361,7 +373,9 @@ async def test_chat_with_mocked_provider(settings):
 
 @pytest.mark.asyncio
 async def test_invalid_role_error_has_request_id(settings):
-    async with httpx.AsyncClient(transport=transport(settings), base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport(settings), base_url="http://127.0.0.1:8090"
+    ) as client:
         response = await client.post(
             "/v1/chat",
             headers={"x-request-id": "bad-role"},
@@ -373,7 +387,9 @@ async def test_invalid_role_error_has_request_id(settings):
 
 @pytest.mark.asyncio
 async def test_empty_messages(settings):
-    async with httpx.AsyncClient(transport=transport(settings), base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport(settings), base_url="http://127.0.0.1:8090"
+    ) as client:
         response = await client.post("/v1/chat", json={"messages": []})
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "INVALID_REQUEST"
@@ -381,7 +397,9 @@ async def test_empty_messages(settings):
 
 @pytest.mark.asyncio
 async def test_unknown_forced_model(settings):
-    async with httpx.AsyncClient(transport=transport(settings), base_url="http://test") as client:
+    async with httpx.AsyncClient(
+        transport=transport(settings), base_url="http://127.0.0.1:8090"
+    ) as client:
         response = await client.post(
             "/v1/route",
             json={"prompt": "hi", "force_model": "remote"},
@@ -394,7 +412,7 @@ async def test_unknown_forced_model(settings):
 async def test_ollama_unavailable(settings):
     async with httpx.AsyncClient(
         transport=transport(settings, FakeProvider(reachable=False)),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -408,7 +426,7 @@ async def test_ollama_unavailable(settings):
 async def test_model_unavailable(settings):
     async with httpx.AsyncClient(
         transport=transport(settings, FakeProvider(models=["qwen3:4b-instruct"])),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -425,7 +443,7 @@ async def test_model_unavailable(settings):
 async def test_timeout_response(settings):
     async with httpx.AsyncClient(
         transport=transport(settings, FakeProvider(timeout=True)),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -439,7 +457,7 @@ async def test_timeout_response(settings):
 async def test_empty_truncated_model_response(settings):
     async with httpx.AsyncClient(
         transport=transport(settings, FakeProvider(empty=True)),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -461,7 +479,7 @@ async def test_empty_truncated_model_response(settings):
 async def test_reasoning_output_leak_response(settings):
     async with httpx.AsyncClient(
         transport=transport(settings, FakeProvider(reasoning_leak=True)),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         response = await client.post(
             "/v1/chat",
