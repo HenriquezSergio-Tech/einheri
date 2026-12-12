@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from starlette.responses import Response
 
+from einheri.api.boundary import boundary_violation
 from einheri.api.errors import (
     error_response,
     orchestration_exception_handler,
@@ -166,6 +167,14 @@ def _install_routes(api: FastAPI) -> None:
         settings = (
             request.app.state.settings if hasattr(request.app.state, "settings") else get_settings()
         )
+        violation = boundary_violation(request.method, request.headers, settings)
+        if violation is not None:
+            return error_response(
+                code=violation.code,
+                message=violation.message,
+                request_id_value=request.state.request_id,
+                details=violation.details,
+            )
         content_length = request.headers.get("content-length")
         if content_length and int(content_length) > settings.limits.max_body_bytes:
             return error_response(

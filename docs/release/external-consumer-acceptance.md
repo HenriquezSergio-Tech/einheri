@@ -15,7 +15,7 @@ Install Einheri into an external virtual environment:
 
 ```bash
 python -m venv /tmp/einheri-consumer/venv
-/tmp/einheri-consumer/venv/bin/python -m pip install dist/einheri-0.1.1-py3-none-any.whl
+/tmp/einheri-consumer/venv/bin/python -m pip install dist/einheri-0.1.2-py3-none-any.whl
 /tmp/einheri-consumer/venv/bin/ein --version
 ```
 

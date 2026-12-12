@@ -69,7 +69,7 @@ More detail: [concepts](docs/getting-started/concepts.md) and
 
 ## Capabilities
 
-Implemented in `0.1.1`:
+Implemented in `0.1.2`:
 
 - local-first inference through Ollama
 - optional governed cloud escalation through a local LiteLLM gateway, disabled by default,
@@ -108,7 +108,7 @@ Install from a release wheel. Download it with `SHA256SUMS` from
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
-uv tool install ./einheri-0.1.1-py3-none-any.whl
+uv tool install ./einheri-0.1.2-py3-none-any.whl
 ```
 
 After installing Einheri and the Ollama models, a plain local prompt looks like this:
@@ -216,7 +216,7 @@ Report vulnerabilities privately. See [SECURITY.md](SECURITY.md).
 
 ## Project Status
 
-Einheri `0.1.1` is a **technical beta**. The technical beta checklist is complete (see
+Einheri `0.1.2` is a **technical beta**. The technical beta checklist is complete (see
 [beta readiness](docs/release/beta-readiness.md)). It is not GA, carries no production
 certification, and is not published on PyPI. APIs and configuration may change before 1.0.
 Release-significant changes are recorded in [CHANGELOG.md](CHANGELOG.md).

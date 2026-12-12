@@ -29,7 +29,7 @@ async def test_knowledge_api_collection_index_status_search_delete(tmp_path):
     app = _app(tmp_path)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         create = await client.post(
             "/v1/knowledge/collections",
@@ -70,7 +70,7 @@ async def test_knowledge_api_embedding_model_missing_returns_error(tmp_path):
     app = _app(tmp_path, FakeProvider(models=["qwen3:4b-instruct", "qwen3:8b"]))
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         await client.post("/v1/knowledge/collections", json={"name": "missing-embed"})
         response = await client.post(
@@ -87,7 +87,7 @@ async def test_knowledge_api_rejects_unrestricted_root(tmp_path):
     app = _app(tmp_path)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         await client.post("/v1/knowledge/collections", json={"name": "bad-root"})
         response = await client.post(
@@ -104,7 +104,7 @@ async def test_ready_reports_knowledge_without_blocking_chat_readiness(tmp_path)
     app = _app(tmp_path, FakeProvider(models=["qwen3:4b-instruct", "qwen3:8b"]))
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         response = await client.get("/ready")
 

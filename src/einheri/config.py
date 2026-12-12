@@ -398,6 +398,11 @@ class McpServerAuthConfig(BaseModel):
         return self
 
 
+class ApiBoundaryConfig(BaseModel):
+    allowed_hosts: list[str] = Field(default_factory=list)
+    allowed_origins: list[str] = Field(default_factory=list)
+
+
 class Settings(BaseModel):
     host: str = "127.0.0.1"
     port: int = Field(default=8090, ge=1, le=65535)
@@ -417,6 +422,7 @@ class Settings(BaseModel):
     operations: OperationsConfig = Field(default_factory=OperationsConfig)
     mcp: McpConfig = Field(default_factory=McpConfig)
     mcp_server_auth: McpServerAuthConfig = Field(default_factory=McpServerAuthConfig)
+    api: ApiBoundaryConfig = Field(default_factory=ApiBoundaryConfig)
 
     @field_validator("profile")
     @classmethod
@@ -720,6 +726,14 @@ def _merge_env(config: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
         merged.setdefault("mcp_server_auth", {})["max_request_body_bytes"] = int(value)
     if value := env.get("EINHERI_MCP_SERVER_MAX_CONCURRENT_TOOL_CALLS"):
         merged.setdefault("mcp_server_auth", {})["max_concurrent_tool_calls"] = int(value)
+    if value := env.get("EINHERI_API_ALLOWED_HOSTS"):
+        merged.setdefault("api", {})["allowed_hosts"] = [
+            item.strip() for item in value.split(",") if item.strip()
+        ]
+    if value := env.get("EINHERI_API_ALLOWED_ORIGINS"):
+        merged.setdefault("api", {})["allowed_origins"] = [
+            item.strip() for item in value.split(",") if item.strip()
+        ]
     return merged
 
 

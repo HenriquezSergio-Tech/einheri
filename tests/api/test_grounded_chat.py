@@ -87,7 +87,7 @@ async def test_chat_without_knowledge_performs_no_retrieval_or_embedding(tmp_pat
     provider = FakeProvider()
     app = await _indexed_app(_settings(tmp_path), provider, tmp_path)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -109,7 +109,7 @@ async def test_local_grounded_chat_injects_bounded_untrusted_evidence(tmp_path):
     provider = FakeProvider()
     app = await _indexed_app(_settings(tmp_path, max_chars=600), provider, tmp_path)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -146,7 +146,7 @@ async def test_grounded_local_fast_uses_measured_num_ctx(tmp_path):
     provider.requests.clear()
 
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8090"
     ) as client:
         grounded = await client.post(
             "/v1/chat",
@@ -171,7 +171,7 @@ async def test_unknown_model_citation_cannot_create_structured_citation(tmp_path
     provider = FakeProvider()
     app = await _indexed_app(_settings(tmp_path), provider, tmp_path)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -497,7 +497,7 @@ async def test_cloud_direct_blocks_knowledge_without_second_consent(tmp_path):
     app.state.cloud_provider = cloud
     app.state.service.cloud_provider = cloud
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -527,7 +527,7 @@ async def test_cloud_direct_requires_both_cloud_permissions_independently(tmp_pa
     app.state.cloud_provider = cloud
     app.state.service.cloud_provider = cloud
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -553,7 +553,7 @@ async def test_local_first_suppresses_auto_escalation_when_knowledge_cloud_block
     app.state.cloud_provider = cloud
     app.state.service.cloud_provider = cloud
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -596,7 +596,7 @@ async def test_authorized_cloud_paths_use_single_retrieval_and_expected_calls(tm
     app.state.service.cloud_provider = cloud
 
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8090"
     ) as client:
         direct = await client.post(
             "/v1/chat",
@@ -627,7 +627,7 @@ async def test_local_then_cloud_review_boundary_and_authorized_reuse(tmp_path):
     app.state.service.cloud_provider = cloud
 
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8090"
     ) as client:
         blocked = await client.post(
             "/v1/chat",
@@ -687,7 +687,7 @@ async def test_authorized_knowledge_cloud_preview_redacts_and_budget_scales(tmp_
     provider.embedding_requests.clear()
 
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8090"
     ) as client:
         blocked = await client.post(
             "/v1/cloud/preview",
@@ -750,7 +750,7 @@ async def test_authorized_review_budget_matches_exact_redacted_provider_payload(
     provider.embedding_requests.clear()
 
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8090"
     ) as client:
         response = await client.post(
             "/v1/chat",
@@ -811,7 +811,7 @@ async def test_multi_collection_limits_and_duplicate_request_validation(tmp_path
     provider.embedding_requests.clear()
 
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8090"
     ) as client:
         too_many = await client.post(
             "/v1/chat",

@@ -44,7 +44,7 @@ async def test_native_stream_sse_and_openai_compat(settings):
     app = create_test_app(settings, FakeProvider())
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),
-        base_url="http://test",
+        base_url="http://127.0.0.1:8090",
     ) as client:
         native = await client.post(
             "/v1/chat/stream",

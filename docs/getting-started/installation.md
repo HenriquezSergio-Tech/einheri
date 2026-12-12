@@ -8,7 +8,7 @@ policy, APIs, CLI, and SDK. Ollama provides local model serving.
 Install from a release wheel without cloning the source repository:
 
 ```bash
-uv tool install ./einheri-0.1.1-py3-none-any.whl
+uv tool install ./einheri-0.1.2-py3-none-any.whl
 ein --version
 ein doctor
 ```
@@ -24,7 +24,7 @@ Use a virtual environment, `pipx`, or another pip-compatible installer:
 ```bash
 python -m venv .venv
 . .venv/bin/activate
-python -m pip install ./einheri-0.1.1-py3-none-any.whl
+python -m pip install ./einheri-0.1.2-py3-none-any.whl
 ein --version
 ```
 
