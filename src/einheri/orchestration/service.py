@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import logging
 import time
@@ -1391,6 +1392,9 @@ class OrchestrationService:
                 error_message,
                 {"model": decision.selected_model, "finish_reason": exc.finish_reason},
             ) from exc
+        except (asyncio.CancelledError, GeneratorExit):
+            status, error_code = "cancelled", "CANCELLED"
+            raise
         finally:
             total_ms = _elapsed_ms(request_started)
             self._record_telemetry(
@@ -1910,6 +1914,10 @@ class OrchestrationService:
         )
 
     def _record_telemetry(self, telemetry: TelemetryRecord) -> None:
+        if (telemetry.metadata or {}).get("conversation_id"):
+            # Conversation text is user data kept only in the conversation store; the
+            # storage.log_content debug option never copies it into telemetry.
+            telemetry = dataclasses.replace(telemetry, prompt_content=None, response_content=None)
         try:
             self.telemetry.record(telemetry)
         except Exception as exc:  # pragma: no cover - intentionally defensive
