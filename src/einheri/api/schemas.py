@@ -47,6 +47,10 @@ ErrorCode = Literal[
     "SOURCE_SECURITY_ERROR",
     "EMBEDDING_MODEL_UNAVAILABLE",
     "EMBEDDING_FAILED",
+    "CONVERSATIONS_DISABLED",
+    "CONVERSATION_NOT_FOUND",
+    "CONVERSATION_MESSAGE_NOT_FOUND",
+    "CONVERSATION_BUSY",
     "INTERNAL_ERROR",
 ]
 
@@ -445,3 +449,62 @@ class KnowledgeSearchResponse(BaseModel):
     query: str
     mode: KnowledgeSearchMode
     results: list[KnowledgeSearchResult]
+
+
+class ConversationCreateRequest(BaseModel):
+    title: str | None = Field(default=None, max_length=200)
+    workspace: str | None = Field(default=None, min_length=1, max_length=4096)
+    model_alias: str | None = Field(default=None, min_length=1, max_length=64)
+
+
+class ConversationUpdateRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    pinned: bool | None = None
+    archived: bool | None = None
+    model_alias: str | None = Field(default=None, min_length=1, max_length=64)
+    clear_model_alias: bool = False
+    active_leaf_id: str | None = Field(default=None, min_length=1, max_length=64)
+
+    @field_validator("title")
+    @classmethod
+    def title_not_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("title cannot be blank")
+        return value.strip() if value is not None else None
+
+
+class ConversationTurnOptions(BaseModel):
+    """Per-turn request options.
+
+    Authority fields (cloud, sensitivity, tools, mutations) apply to this turn only. They
+    are never stored with the conversation and never inferred from history.
+    """
+
+    model: str | None = Field(default=None, min_length=1, max_length=64)
+    task_type: str | None = Field(default=None, max_length=64)
+    execution_mode: ExecutionMode = "local_only"
+    allow_cloud: bool = False
+    allow_knowledge_cloud: bool = False
+    sensitivity: Sensitivity = "private"
+    fallback_to_local: bool = False
+    temperature: float = Field(default=0.2, ge=0, le=2)
+    max_tokens: int | None = Field(default=None, ge=1)
+    knowledge: KnowledgeRequest | None = None
+    tools_enabled: bool = False
+    allow_mutations: bool = False
+
+
+class ConversationMessageCreateRequest(ConversationTurnOptions):
+    content: str = Field(min_length=1)
+    edit_of: str | None = Field(default=None, min_length=1, max_length=64)
+
+    @field_validator("content")
+    @classmethod
+    def content_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("message content cannot be blank")
+        return value
+
+
+class ConversationCloudPreviewRequest(ConversationMessageCreateRequest):
+    execution_mode: ExecutionMode = "cloud_direct"
