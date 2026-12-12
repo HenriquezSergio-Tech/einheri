@@ -272,6 +272,34 @@ class OperationsConfig(BaseModel):
     max_concurrent_mcp_calls: int = Field(default=4, ge=1, le=32)
 
 
+CONVERSATION_CONTEXT_ALIASES = ("local-fast", "local-general", "cloud-fast", "cloud-expert")
+DEFAULT_CONVERSATION_CONTEXT_TOKENS = {
+    "local-fast": 4096,
+    "local-general": 4096,
+    "cloud-fast": 16384,
+    "cloud-expert": 32768,
+}
+
+
+class ConversationConfig(BaseModel):
+    enabled: bool = True
+    context_tokens: dict[str, int] = Field(
+        default_factory=lambda: dict(DEFAULT_CONVERSATION_CONTEXT_TOKENS)
+    )
+    title_max_chars: int = Field(default=80, ge=16, le=200)
+
+    @field_validator("context_tokens")
+    @classmethod
+    def context_tokens_valid(cls, values: dict[str, int]) -> dict[str, int]:
+        merged = {**DEFAULT_CONVERSATION_CONTEXT_TOKENS, **values}
+        for alias, tokens in merged.items():
+            if tokens < 1024 or tokens > 1_048_576:
+                raise ValueError(
+                    f"conversation context_tokens for {alias} must be between 1024 and 1048576"
+                )
+        return merged
+
+
 class McpToolImportConfig(BaseModel):
     enabled: bool = True
     remote_name: str
@@ -422,6 +450,7 @@ class Settings(BaseModel):
     operations: OperationsConfig = Field(default_factory=OperationsConfig)
     mcp: McpConfig = Field(default_factory=McpConfig)
     mcp_server_auth: McpServerAuthConfig = Field(default_factory=McpServerAuthConfig)
+    conversations: ConversationConfig = Field(default_factory=ConversationConfig)
     api: ApiBoundaryConfig = Field(default_factory=ApiBoundaryConfig)
 
     @field_validator("profile")
@@ -726,6 +755,15 @@ def _merge_env(config: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
         merged.setdefault("mcp_server_auth", {})["max_request_body_bytes"] = int(value)
     if value := env.get("EINHERI_MCP_SERVER_MAX_CONCURRENT_TOOL_CALLS"):
         merged.setdefault("mcp_server_auth", {})["max_concurrent_tool_calls"] = int(value)
+    if value := env.get("EINHERI_CONVERSATIONS_ENABLED"):
+        merged.setdefault("conversations", {})["enabled"] = _parse_scalar(value)
+    for alias in CONVERSATION_CONTEXT_ALIASES:
+        env_name = "EINHERI_CONVERSATION_CONTEXT_TOKENS_" + alias.upper().replace("-", "_")
+        if value := env.get(env_name):
+            conversations = merged.setdefault("conversations", {})
+            context_tokens = dict(conversations.get("context_tokens") or {})
+            context_tokens[alias] = int(value)
+            conversations["context_tokens"] = context_tokens
     if value := env.get("EINHERI_API_ALLOWED_HOSTS"):
         merged.setdefault("api", {})["allowed_hosts"] = [
             item.strip() for item in value.split(",") if item.strip()
