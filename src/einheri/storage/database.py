@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-CURRENT_SCHEMA_VERSION = 1
+CURRENT_SCHEMA_VERSION = 2
 
 
 class DatabaseSchemaError(RuntimeError):
@@ -356,8 +356,56 @@ def _migration_001_initial_schema(connection: sqlite3.Connection) -> None:
     _initialize_fts(connection)
 
 
+CONVERSATIONS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS conversations (
+  conversation_id text PRIMARY KEY,
+  title text NOT NULL,
+  created_at text NOT NULL,
+  updated_at text NOT NULL,
+  workspace_id text,
+  model_alias text,
+  pinned integer NOT NULL DEFAULT 0,
+  archived integer NOT NULL DEFAULT 0,
+  active_leaf_id text,
+  FOREIGN KEY(workspace_id) REFERENCES ai_workspaces(workspace_id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_conversations_listing
+ON conversations(archived, pinned DESC, updated_at DESC, conversation_id DESC);
+
+CREATE TABLE IF NOT EXISTS conversation_messages (
+  message_id text PRIMARY KEY,
+  conversation_id text NOT NULL,
+  parent_id text,
+  seq integer NOT NULL,
+  role text NOT NULL CHECK (role IN ('user', 'assistant')),
+  content text NOT NULL,
+  status text NOT NULL CHECK (status IN ('complete', 'cancelled', 'error')),
+  model_alias text,
+  request_id text,
+  prompt_tokens integer,
+  completion_tokens integer,
+  error_code text,
+  citations_json text NOT NULL DEFAULT '[]',
+  tool_call_ids_json text NOT NULL DEFAULT '[]',
+  created_at text NOT NULL,
+  FOREIGN KEY(conversation_id) REFERENCES conversations(conversation_id) ON DELETE CASCADE,
+  FOREIGN KEY(parent_id) REFERENCES conversation_messages(message_id) ON DELETE CASCADE,
+  UNIQUE(conversation_id, seq)
+);
+
+CREATE INDEX IF NOT EXISTS idx_conversation_messages_parent
+ON conversation_messages(conversation_id, parent_id, seq);
+"""
+
+
+def _migration_002_conversations(connection: sqlite3.Connection) -> None:
+    connection.executescript(CONVERSATIONS_SCHEMA)
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "initial-schema", _migration_001_initial_schema, rollback="BACKUP_REQUIRED"),
+    Migration(2, "conversations", _migration_002_conversations, rollback="BACKUP_REQUIRED"),
 )
 
 

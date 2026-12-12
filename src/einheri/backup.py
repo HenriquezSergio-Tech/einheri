@@ -6,6 +6,7 @@ import os
 import sqlite3
 import tempfile
 import zipfile
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -65,6 +66,7 @@ def create_backup(settings: Settings, destination: Path | None = None) -> Backup
             "database_size_bytes": len(db_bytes),
             "database_sha256": hashlib.sha256(db_bytes).hexdigest(),
             "source_database": database_path.name,
+            **_conversation_counts(db_copy),
         }
         with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.writestr(METADATA_MEMBER, json.dumps(metadata, indent=2, sort_keys=True))
@@ -140,6 +142,24 @@ def _validate_metadata(metadata: dict[str, Any], db_bytes: bytes) -> None:
         raise BackupError("BACKUP_CHECKSUM_MISMATCH", "Backup checksum does not match.")
     if int(metadata.get("schema_version", -1)) < 0:
         raise BackupError("BACKUP_SCHEMA_INVALID", "Backup schema metadata is invalid.")
+
+
+def _conversation_counts(database: Path) -> dict[str, int]:
+    """Record how much conversation text a backup carries (counts only, never text)."""
+    with closing(connect(database)) as connection:
+        try:
+            row = connection.execute(
+                """
+                SELECT (SELECT COUNT(*) FROM conversations) AS conversations,
+                       (SELECT COUNT(*) FROM conversation_messages) AS messages
+                """
+            ).fetchone()
+        except sqlite3.OperationalError:
+            return {}
+    return {
+        "conversation_count": int(row["conversations"]),
+        "conversation_message_count": int(row["messages"]),
+    }
 
 
 def _restore_stamp() -> str:

@@ -48,7 +48,7 @@ def test_schema_version_initializes_and_is_idempotent(tmp_path: Path):
 
     assert status["schema_version"] == CURRENT_SCHEMA_VERSION
     assert status["status"] == "current"
-    assert [item["version"] for item in status["applied"]] == [1]
+    assert [item["version"] for item in status["applied"]] == [1, 2]
 
 
 def test_future_schema_is_rejected(tmp_path: Path):
