@@ -714,6 +714,25 @@ designs in issues first.
 - **Acceptance criteria:** No platform-specific skips without a linked issue.
 - **Contributor type:** Intermediate
 
+### P2-10: Re-measure the knowledge layout for long conversations
+
+- **Status:** Planned
+- **Description:** Conversation turns use the evidence-first layout: knowledge evidence
+  comes before the replayed history, as in single-shot chat. A 5-turn measurement in
+  Phase 8A found that placing evidence with the newest user message, so the history
+  prefix stays stable for Ollama's KV cache, was slower in 6 of 8 comparisons. That run
+  used short histories, where per-turn evidence dominates the prompt. Repeat the
+  comparison with long histories (20 or more turns, and histories near the context
+  budget) using `ein benchmark --turns`.
+- **Area:** `src/einheri/orchestration/service.py`,
+  `src/einheri/orchestration/conversations.py`, `docs/architecture/conversations.md`
+- **Dependencies:** P1-08
+- **Skills:** Python, Ollama internals, benchmarking
+- **Acceptance criteria:** Prompt-evaluation durations per turn for both layouts on at
+  least two models, recorded in `docs/architecture/conversations.md`, before any change
+  to the default layout.
+- **Contributor type:** Intermediate
+
 ---
 
 ## Priority 3: Research and longer-term direction

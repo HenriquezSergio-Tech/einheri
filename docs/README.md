@@ -31,6 +31,7 @@ Use this index when adopting or operating Einheri.
 ## Architecture
 
 - [Core Boundary](architecture/core-boundary.md)
+- [Conversations](architecture/conversations.md)
 - [Distribution](architecture/distribution.md)
 - [Knowledge Lifecycle](architecture/knowledge-lifecycle.md)
 - [MCP Runtime](architecture/mcp-runtime.md)

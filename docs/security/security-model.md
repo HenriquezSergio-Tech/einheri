@@ -72,6 +72,26 @@ The MCP server's HTTP transport applies its own Host, Origin and content-type ch
 configured with `EINHERI_MCP_SERVER_ALLOWED_HOSTS` and
 `EINHERI_MCP_SERVER_ALLOWED_ORIGINS`.
 
+## Conversation History
+
+`ein chat` and the `/v1/conversations` API store conversation history locally, on by
+default. Set `EINHERI_CONVERSATIONS_ENABLED=false` to turn it off.
+
+- Message text is stored only in the conversation tables of the local database. It never
+  goes into telemetry, audit, tool, or approval records. The `storage.log_content` debug
+  option does not apply to conversation turns.
+- History is untrusted input. Cloud use, sensitivity, tools, and mutations are set per turn
+  and are never stored with a conversation. Text in an earlier message cannot approve a
+  mutation or enable cloud use.
+- When a turn goes to the cloud, the replayed history passes through the same policy
+  checks, secret blocking, and redaction as the new message. `ein cloud-preview
+  --conversation ID` shows exactly what would be sent.
+- Deleting a conversation is a hard delete, and freed database pages are overwritten.
+  Backups made before the delete still contain the text.
+- The `/v1/conversations` routes sit behind the same
+  [native API request boundary](#native-api-request-boundary) as every other route. It
+  matters more here because these routes return stored message text.
+
 ## Privacy and Redaction
 
 Telemetry avoids prompt text, raw tool output, workspace paths, secrets, and identity

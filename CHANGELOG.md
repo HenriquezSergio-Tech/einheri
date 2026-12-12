@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+### Added
+
+- Phase 8A conversation history. Schema migration 2 adds `conversations` and
+  `conversation_messages`. A message tree with an active-leaf pointer means edit and
+  regenerate create branches instead of overwriting.
+- Native API under `/v1/conversations`: create, list (keyset-paginated), get,
+  rename/pin/archive, hard delete, delete-all, active-branch messages, SSE turns with
+  edit and regenerate, cancel, cloud preview with history, and JSON or Markdown export.
+- `ein chat` (interactive, `--new`, `--resume ID|last`, `/retry`, `/edit`, Ctrl-C to stop
+  a reply) and `ein conversations list|show|rename|delete|export`. `ein ask` stays one-shot
+  and stateless.
+- `ein cloud-preview --conversation ID` and `ein benchmark --turns N`.
+- Python SDK conversation methods on `EinheriClient`.
+- Settings: `EINHERI_CONVERSATIONS_ENABLED` (default `true`) and
+  `EINHERI_CONVERSATION_CONTEXT_TOKENS_<ALIAS>`.
+
+### Security
+
+- Conversation text never enters telemetry or audit records, even with
+  `storage.log_content` enabled. History replayed to a model is untrusted. Cloud,
+  sensitivity, tool, and mutation authority come only from the current turn.
+
+### Changed
+
+- Backups record `conversation_count` and `conversation_message_count`.
+  `ein backup inspect` warns that the backup contains conversation text.
+- A local stream that is interrupted is recorded in telemetry as `cancelled` instead of
+  `success`.
+- `EinheriClient.chat_stream` raises `EinheriAPIError` for HTTP error responses. It
+  previously failed with an unread-response error.
+
+### Upgrade notes
+
+- Startup migrates the database to schema version 2. Einheri 0.1.1 refuses a version 2
+  database and a version 2 backup. To downgrade, restore a backup taken before the
+  upgrade.
+
 ## 0.1.2 - 2026-12-12
 
 ### Security
