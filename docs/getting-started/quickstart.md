@@ -103,6 +103,25 @@ curl -s http://127.0.0.1:8090/ready
 curl -s http://127.0.0.1:8090/v1/models
 ```
 
+### Open the WebUI
+
+When it starts, `ein serve` prints a one-time login link:
+
+```text
+webui: http://127.0.0.1:8090/ui/?token=...
+```
+
+Open that link in your browser. It signs this browser in and drops the token from the
+address bar. The link works once and expires after 10 minutes; to get a new one while the
+server runs, run `ein ui` in another terminal. Sessions end when the server restarts.
+
+Open the link from the terminal, or paste it into the address bar. Links to Einheri from
+other websites are rejected by design, so a page elsewhere cannot open or drive your local
+Einheri. Opening `/health` or `/v1/models` directly in a browser tab is rejected for the
+same reason; use `curl` for those.
+
+The WebUI ships in the next release. On 0.1.2, skip this step.
+
 ## 6. Register a Workspace
 
 Any local directory can be a workspace. Git is optional.

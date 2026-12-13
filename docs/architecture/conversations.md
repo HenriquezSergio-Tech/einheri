@@ -230,7 +230,10 @@ Since 0.1.2 the app-wide middleware in `einheri.api.boundary` checks Host, Origi
 JSON bodies on every route, `/v1/conversations` included. See
 [native API request requirements](../integrations/native-api.md#request-requirements).
 
-Still required before 8B (browser security):
+Both items below are implemented in 8B; see [webui.md](webui.md), section 3 (sessions,
+CSRF, browser classification and scope) and section 6 (MCP default origins).
+
+Required before 8B (browser security):
 
 1. Browser session for the WebUI. `ein serve` prints a one-time token URL. Opening it
    exchanges the token for a session cookie (`HttpOnly`, `SameSite=Strict`) and
@@ -269,6 +272,6 @@ manifest checksum belongs in the release manifest.
   to turn it off.
 - D3 (accepted): `ein ask` stays one-shot and stateless. Only `ein chat` and the WebUI
   save history.
-- Open: section 7, items 1 and 2. They block 8B, not 8A.
+- Done in 8B: section 7, items 1 and 2 ([webui.md](webui.md)).
 - Decided: conversation turns use the evidence-first knowledge layout (section 4).
   Re-measurement with long histories is `TODO.md` P2-10.

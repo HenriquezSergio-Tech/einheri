@@ -30,6 +30,8 @@ Prerequisites:
   `P1-04`).
 - Ollama is **not** required for the test suite. It is only needed for manual end-to-end
   checks against real local models.
+- Node.js LTS (the version in `webui/.nvmrc`), only for WebUI work and release builds. The
+  Python test suite does not need Node: it serves the UI from a fixture directory.
 
 Fork the repository on GitHub, then clone your fork:
 
@@ -75,15 +77,40 @@ git diff --check
 To check another Python version, set `UV_PYTHON`, for example `UV_PYTHON=3.13`. Otherwise
 `uv run` follows `.python-version`.
 
+### WebUI
+
+The browser UI lives in `webui/` (TypeScript, Preact, Vite). Its build output goes to
+`src/einheri/webui/static/`, which is gitignored and shipped in the wheel and sdist.
+
+```bash
+cd webui
+npm ci --ignore-scripts   # install exactly what package-lock.json pins
+npm run typecheck         # tsc, strict
+npm run lint              # eslint; forbids raw-HTML sinks outside components/Markdown.tsx
+npm test                  # vitest: SSE parser, sanitization, stop flow
+npm run build             # writes ../src/einheri/webui/static/
+npm run watch             # rebuild on change; reload the page served by `ein serve`
+```
+
+These are the commands of the `WebUI` job in `.github/workflows/ci.yml`. Develop against
+`ein serve` (`npm run watch` in one terminal, `uv run ein serve` in another) rather than a
+Vite dev server: the API rejects requests from other origins, including other local ports.
+
+Model output is untrusted. Render it only through `src/markdown.ts`, keep every
+user-facing string in `src/strings.ts`, and add no inline scripts or styles (the UI's
+Content-Security-Policy has no `unsafe-inline`). A new npm dependency needs a written
+justification in the pull request; dependencies that ship in the bundle also appear in
+`THIRD_PARTY_LICENSES.md` and the release SBOM.
+
 For release-impacting changes, also run:
 
 ```bash
 scripts/release-check.sh
 ```
 
-That script additionally builds the wheel and sdist, verifies their contents with
-`scripts/verify-dist.py`, and generates checksums, an SBOM, and a release manifest. CI's
-`build` job does the same.
+That script additionally runs the WebUI checks and build (it needs Node), builds the wheel
+and sdist, verifies their contents with `scripts/verify-dist.py`, and generates checksums,
+an SBOM, and a release manifest. CI's `build` job does the same.
 
 The standard test suite must not require a running Ollama server, model weights, a GPU,
 cloud credentials, or live MCP servers. Tests that need a live local Ollama must use the
