@@ -1,8 +1,18 @@
+# The WebUI is built first; the wheel ships its output (src/einheri/webui/static/).
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS webui
+
+WORKDIR /build/webui
+COPY webui/package.json webui/package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY webui/ ./
+RUN npm run build
+
 FROM python:3.12-slim AS build
 
 WORKDIR /build
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY src ./src
+COPY --from=webui /build/src/einheri/webui/static ./src/einheri/webui/static
 RUN python -m pip install --no-cache-dir build \
     && python -m build --wheel --sdist
 

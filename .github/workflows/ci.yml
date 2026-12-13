@@ -5,6 +5,8 @@
 # `ollama` (see pyproject.toml) or are run as manual smoke scripts under scripts/.
 #
 # The quality job runs the same commands as CONTRIBUTING.md and scripts/release-check.sh.
+# The WebUI job checks the browser UI in webui/ (Node only; nothing from npm runs in the
+# Python jobs except the UI build that the wheel ships).
 
 name: CI
 
@@ -96,6 +98,55 @@ jobs:
         if: always()
         run: uv cache prune --ci
 
+  webui:
+    name: WebUI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: webui
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node (webui/.nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: webui/.nvmrc
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+
+      - name: Install dependencies from package-lock.json (no install scripts)
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests (vitest)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Check build output
+        run: |
+          test -f ../src/einheri/webui/static/index.html
+          test -f ../src/einheri/webui/static/THIRD_PARTY_LICENSES.md
+          ls -l ../src/einheri/webui/static/assets
+
+      - name: Verify the UI checks left the working tree clean
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            echo "::error::The WebUI checks modified or created tracked/unignored files."
+            exit 1
+          fi
+
   build:
     name: Build distributions
     runs-on: ubuntu-24.04
@@ -129,21 +180,36 @@ jobs:
       - name: Install runtime dependencies from uv.lock
         run: uv sync --locked
 
+      - name: Set up Node (webui/.nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: webui/.nvmrc
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+
+      - name: Build the WebUI (shipped in the wheel and sdist)
+        working-directory: webui
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+
       - name: Build wheel and sdist
         run: uv build --out-dir dist
 
       - name: Verify package artifacts
         run: uv run --locked python scripts/verify-dist.py dist
 
-      - name: Install wheel into a clean environment and smoke test the CLI
+      - name: Install wheel into a clean environment and smoke test the CLI and WebUI
         run: |
           uv venv "${RUNNER_TEMP}/wheel-smoke"
           uv pip install --python "${RUNNER_TEMP}/wheel-smoke/bin/python" dist/*.whl
+          smoke="${GITHUB_WORKSPACE}/scripts/smoke-webui.py"
           cd "${RUNNER_TEMP}"
-          XDG_CONFIG_HOME="${RUNNER_TEMP}/xdg/config" \
-          XDG_DATA_HOME="${RUNNER_TEMP}/xdg/data" \
-          XDG_CACHE_HOME="${RUNNER_TEMP}/xdg/cache" \
-            "${RUNNER_TEMP}/wheel-smoke/bin/ein" --version
+          export XDG_CONFIG_HOME="${RUNNER_TEMP}/xdg/config"
+          export XDG_DATA_HOME="${RUNNER_TEMP}/xdg/data"
+          export XDG_CACHE_HOME="${RUNNER_TEMP}/xdg/cache"
+          "${RUNNER_TEMP}/wheel-smoke/bin/ein" --version
+          "${RUNNER_TEMP}/wheel-smoke/bin/python" -I "${smoke}"
 
       - name: Generate checksums, SBOM, and manifest
         run: uv run --locked python -m einheri.release --dist dist --commit "${GITHUB_SHA}"
