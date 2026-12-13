@@ -431,6 +431,10 @@ class ApiBoundaryConfig(BaseModel):
     allowed_origins: list[str] = Field(default_factory=list)
 
 
+class WebUIConfig(BaseModel):
+    enabled: bool = True
+
+
 class Settings(BaseModel):
     host: str = "127.0.0.1"
     port: int = Field(default=8090, ge=1, le=65535)
@@ -452,6 +456,7 @@ class Settings(BaseModel):
     mcp_server_auth: McpServerAuthConfig = Field(default_factory=McpServerAuthConfig)
     conversations: ConversationConfig = Field(default_factory=ConversationConfig)
     api: ApiBoundaryConfig = Field(default_factory=ApiBoundaryConfig)
+    webui: WebUIConfig = Field(default_factory=WebUIConfig)
 
     @field_validator("profile")
     @classmethod
@@ -772,6 +777,8 @@ def _merge_env(config: dict[str, Any], env: dict[str, str]) -> dict[str, Any]:
         merged.setdefault("api", {})["allowed_origins"] = [
             item.strip() for item in value.split(",") if item.strip()
         ]
+    if value := env.get("EINHERI_WEBUI_ENABLED"):
+        merged.setdefault("webui", {})["enabled"] = _parse_scalar(value)
     return merged
 
 

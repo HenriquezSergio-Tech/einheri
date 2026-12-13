@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import re
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from uuid import uuid4
@@ -8,7 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from starlette.responses import Response
 
-from einheri.api.boundary import boundary_violation
+from einheri.api.boundary import check_request
 from einheri.api.errors import (
     error_response,
     orchestration_exception_handler,
@@ -54,9 +56,24 @@ from einheri.tools.builtins import build_tool_registry
 from einheri.tools.executor import ToolExecutor
 from einheri.tools.policy import ToolPolicy
 from einheri.version import get_version
+from einheri.webui import CONTENT_SECURITY_POLICY, WebUIState, is_ui_path
+from einheri.webui.routes import router as webui_router
+
+# Set by `ein serve` before uvicorn calls the create_app factory in this process.
+_serve_webui: WebUIState | None = None
 
 
-def create_app() -> FastAPI:
+def use_webui_for_serve(webui: WebUIState | None) -> None:
+    """Hand `ein serve`'s WebUI state (sessions and the `ein ui` secret) to the factory."""
+    global _serve_webui
+    _serve_webui = webui
+
+
+def create_app(*, webui: WebUIState | None = None) -> FastAPI:
+    """Build the production app. Under `ein serve` the WebUI state comes from
+    ``use_webui_for_serve``; other launchers get a WebUI without `ein ui` support."""
+    webui = webui or _serve_webui
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         settings = get_settings()
@@ -111,6 +128,8 @@ def create_app() -> FastAPI:
         app.state.conversations = _conversation_service(settings, service)
         app.state.knowledge_service = knowledge_service
         app.state.mcp_session_manager = mcp_session_manager
+        app.state.webui = (webui or WebUIState()) if settings.webui.enabled else None
+        _redact_login_tokens_in_access_log()
         yield
         await mcp_session_manager.close()
         await close_mcp_runtime_sessions()
@@ -123,7 +142,13 @@ def create_app() -> FastAPI:
     return api
 
 
-def create_test_app(settings, provider, cloud_provider=None) -> FastAPI:
+def create_test_app(
+    settings,
+    provider,
+    cloud_provider=None,
+    *,
+    webui: WebUIState | None = None,
+) -> FastAPI:
     api = FastAPI(title="Einheri", version=get_version())
     telemetry = TelemetryRepository(settings.storage.database_path, settings.storage.log_content)
     api.state.settings = settings
@@ -159,6 +184,7 @@ def create_test_app(settings, provider, cloud_provider=None) -> FastAPI:
     )
     api.state.knowledge_service = knowledge_service
     api.state.conversations = _conversation_service(settings, api.state.service)
+    api.state.webui = (webui or WebUIState()) if settings.webui.enabled else None
     _install_routes(api)
     return api
 
@@ -186,22 +212,39 @@ def _install_routes(api: FastAPI) -> None:
         settings = (
             request.app.state.settings if hasattr(request.app.state, "settings") else get_settings()
         )
-        violation = boundary_violation(request.method, request.headers, settings)
-        if violation is not None:
-            return error_response(
-                code=violation.code,
-                message=violation.message,
-                request_id_value=request.state.request_id,
-                details=violation.details,
+        webui = getattr(request.app.state, "webui", None)
+        path = request.url.path
+        result = check_request(
+            request.method,
+            path,
+            request.headers,
+            request.cookies,
+            settings,
+            webui.sessions if webui is not None else None,
+        )
+        # Routes read this to apply the WebUI browser scope to request bodies.
+        request.state.browser_session = result.session
+        if result.violation is not None:
+            return _security_headers(
+                path,
+                error_response(
+                    code=result.violation.code,
+                    message=result.violation.message,
+                    request_id_value=request.state.request_id,
+                    details=result.violation.details,
+                ),
             )
         content_length = request.headers.get("content-length")
         if content_length and int(content_length) > settings.limits.max_body_bytes:
-            return error_response(
-                code="INVALID_REQUEST",
-                message="Request body is too large.",
-                request_id_value=request.state.request_id,
+            return _security_headers(
+                path,
+                error_response(
+                    code="INVALID_REQUEST",
+                    message="Request body is too large.",
+                    request_id_value=request.state.request_id,
+                ),
             )
-        return await call_next(request)
+        return _security_headers(path, await call_next(request))
 
     async def _settings(request: Request):
         return request.app.state.settings
@@ -239,10 +282,46 @@ def _install_routes(api: FastAPI) -> None:
     api.include_router(workspace_router)
     api.include_router(tools_router)
     api.include_router(conversations_router)
+    api.include_router(webui_router)
 
     @api.get("/internal/ai/healthz")
     async def internal_healthz() -> dict[str, str]:
         return {"status": "ok", "service": SERVICE_NAME}
+
+
+def _security_headers(path: str, response: Response) -> Response:
+    response.headers.setdefault("x-content-type-options", "nosniff")
+    response.headers.setdefault("referrer-policy", "no-referrer")
+    if is_ui_path(path):
+        # Not on the API generally: FastAPI's /docs page loads its assets from a CDN.
+        response.headers["content-security-policy"] = CONTENT_SECURITY_POLICY
+        response.headers["cross-origin-opener-policy"] = "same-origin"
+        if not path.startswith("/ui/assets/"):
+            response.headers.setdefault("cache-control", "no-store")
+    return response
+
+
+_TOKEN_QUERY = re.compile(r"([?&]token=)[^&\s]*")
+
+
+class _LoginTokenRedactor(logging.Filter):
+    """Keep one-time WebUI login tokens out of the access log."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple) and any(
+            isinstance(arg, str) and "token=" in arg for arg in record.args
+        ):
+            record.args = tuple(
+                _TOKEN_QUERY.sub(r"\1[redacted]", arg) if isinstance(arg, str) else arg
+                for arg in record.args
+            )
+        return True
+
+
+def _redact_login_tokens_in_access_log() -> None:
+    access = logging.getLogger("uvicorn.access")
+    if not any(isinstance(item, _LoginTokenRedactor) for item in access.filters):
+        access.addFilter(_LoginTokenRedactor())
 
 
 app = create_app()
