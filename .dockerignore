@@ -17,3 +17,5 @@ scripts
 .mypy_cache
 *.gguf
 *.safetensors
+webui/node_modules
+src/einheri/webui/static

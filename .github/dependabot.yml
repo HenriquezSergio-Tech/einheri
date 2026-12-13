@@ -1,4 +1,4 @@
-# Dependabot keeps the pinned GitHub Actions SHAs current.
+# Dependabot keeps the pinned GitHub Actions SHAs and the WebUI's npm lockfile current.
 # Python dependencies are managed through uv.lock and updated deliberately by maintainers
 # (see TODO.md P2-07 before enabling automated Python updates).
 version: 2
@@ -13,3 +13,17 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+  # WebUI (webui/package-lock.json). Only preact, markdown-it, dompurify and highlight.js
+  # ship in the wheel; review their updates as security-relevant (they render model output).
+  - package-ecosystem: npm
+    directory: /webui
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: webui
+    groups:
+      webui-runtime:
+        dependency-type: production
+      webui-tooling:
+        dependency-type: development

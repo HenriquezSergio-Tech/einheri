@@ -2,9 +2,10 @@
 #
 # Triggered by pushing a version tag (v<version>, for example v0.1.0) that points at a
 # commit on main. The workflow validates the tag against package metadata and
-# CHANGELOG.md, reruns the standard CI gates, builds the wheel and sdist, generates
-# SHA256SUMS, a CycloneDX SBOM and release-manifest.json, and creates a DRAFT GitHub
-# Release. A maintainer reviews and publishes the draft by hand.
+# CHANGELOG.md, reruns the standard CI gates, builds the WebUI and then the wheel and
+# sdist (both ship the built UI), generates SHA256SUMS, a CycloneDX SBOM and
+# release-manifest.json, and creates a DRAFT GitHub Release. A maintainer reviews and
+# publishes the draft by hand.
 #
 # This workflow does not publish to PyPI and does not build or push container images.
 # It needs no repository secrets: it uses only the job-scoped GITHUB_TOKEN.
@@ -92,6 +93,19 @@ jobs:
 
       - name: Install runtime dependencies from uv.lock
         run: uv sync --locked
+
+      - name: Set up Node (webui/.nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: webui/.nvmrc
+          # No dependency cache in the release build: install from the registry each time.
+          package-manager-cache: false
+
+      - name: Build the WebUI (shipped in the wheel and sdist)
+        working-directory: webui
+        run: |
+          npm ci --ignore-scripts
+          npm run build
 
       - name: Build wheel and sdist
         run: uv build --out-dir dist

@@ -180,3 +180,23 @@ def test_release_metadata_outputs_standard_artifacts_without_local_paths(tmp_pat
     assert manifest_data["dirty"] is True
     assert "/home/" not in combined
     assert "Valhalla" not in combined
+
+
+def test_sbom_lists_the_npm_packages_bundled_into_the_webui(tmp_path):
+    static = tmp_path / "static"
+    static.mkdir()
+    (static / "THIRD_PARTY_LICENSES.md").write_text(
+        "# Licenses\n\n## dompurify - 3.5.1 ((MPL-2.0 OR Apache-2.0))\n\nApache...\n"
+        "## preact - 11.3.0 (MIT)\n\nMIT...\n",
+        encoding="utf-8",
+    )
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    sbom = json.loads(build_sbom(dist, webui_static=static).read_text(encoding="utf-8"))
+    npm = [item for item in sbom["components"] if item["purl"].startswith("pkg:npm/")]
+    assert [(item["name"], item["version"]) for item in npm] == [
+        ("dompurify", "3.5.1"),
+        ("preact", "11.3.0"),
+    ]
+    assert npm[0]["licenses"] == [{"expression": "MPL-2.0 OR Apache-2.0"}]
+    assert npm[0]["properties"] == [{"name": "einheri:bundled-in", "value": "einheri/webui/static"}]

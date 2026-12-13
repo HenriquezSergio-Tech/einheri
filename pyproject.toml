@@ -53,6 +53,10 @@ Changelog = "https://github.com/henriquezsergio728-tech/einheri/blob/main/CHANGE
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build]
+# The WebUI build output is gitignored; ship it anyway (wheel and sdist).
+artifacts = ["src/einheri/webui/static/"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/einheri"]
 
@@ -73,11 +77,13 @@ include = [
   "/scripts",
   "/src",
   "/uv.lock",
+  "/webui",
 ]
 exclude = [
   "/tests",
   "/.env*",
   "/dist",
+  "/webui/node_modules",
 ]
 
 [tool.pytest.ini_options]
