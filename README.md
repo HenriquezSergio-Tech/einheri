@@ -125,6 +125,26 @@ ein serve --host 127.0.0.1 --port 8090
 curl -s http://127.0.0.1:8090/health
 ```
 
+## WebUI
+
+Not in a release yet: the WebUI is on `main` and ships in the next release.
+
+`ein serve` also serves a browser chat UI at `/ui/`, with a conversation sidebar,
+streaming replies, stop, a model picker, and light and dark themes. Replies run on your
+local models, and conversations are saved locally (`EINHERI_CONVERSATIONS_ENABLED`).
+
+```bash
+ein serve
+# webui: http://127.0.0.1:8090/ui/?token=...   <- open this link
+```
+
+The printed link signs this browser in once and expires after 10 minutes. For a new link
+while the server runs, use `ein ui`. Links to Einheri from other websites are rejected by
+design. Cloud use, tools, approvals and knowledge are not available from the browser yet.
+Set `EINHERI_WEBUI_ENABLED=false` to turn the UI off. See
+[docs/architecture/webui.md](docs/architecture/webui.md) for how sessions and the browser
+boundary work.
+
 ## Knowledge
 
 Register any local directory as a workspace and index knowledge from local files:

@@ -14,22 +14,30 @@ ein serve --host 127.0.0.1 --port 8090
 
 ## Request Requirements
 
-Every route, including `/health` and `/ready`, checks three request properties before it
+Every route, including `/health` and `/ready`, checks these request properties before it
 runs:
 
 - **Host.** The `Host` header must be a loopback name (`127.0.0.1`, `localhost` or
   `[::1]`, on any port) or be listed in `EINHERI_API_ALLOWED_HOSTS`.
+- **Cross-site.** A request with `Sec-Fetch-Site: cross-site` is rejected, top-level
+  navigations included, unless its `Origin` exactly matches an entry in
+  `EINHERI_API_ALLOWED_ORIGINS`. A browser app on an allowlisted origin can call the API
+  as before; a link from another website to `/ui/` cannot, because navigations carry no
+  `Origin`.
 - **Origin.** A request that carries an `Origin` header is accepted only if that origin
-  is listed in `EINHERI_API_ALLOWED_ORIGINS`. No origin is accepted by default, including
-  loopback origins. Requests without an `Origin` header, such as those from `curl`, the
-  `ein` CLI, the Python SDK or other server-side clients, are unaffected.
+  is listed in `EINHERI_API_ALLOWED_ORIGINS`, or if it is Einheri's own origin (exactly
+  `http://` plus the request's loopback `Host`, such as `http://127.0.0.1:8090`) and the
+  request carries a valid [WebUI session](#browser-requests-and-the-webui). No origin is
+  allowlisted by default. Requests without an `Origin` header, such as those from `curl`,
+  the `ein` CLI, the Python SDK or other server-side clients, are unaffected.
 - **Content type.** A `POST`, `PUT` or `PATCH` request that has a body must send
   `Content-Type: application/json` (parameters such as `charset` and `+json` subtypes
   are accepted). A `POST` without a body, such as `POST /v1/workspaces/{workspace}/index`,
   needs no content type.
 
 A rejected request receives `403` with error code `REQUEST_BOUNDARY_REJECTED`, and
-`details.check` names the failed check (`host`, `origin` or `content_type`):
+`details.check` names the failed check (`host`, `fetch_site`, `origin`, `session`,
+`csrf`, `browser_scope` or `content_type`):
 
 ```json
 {
@@ -64,6 +72,44 @@ Clients that reach the API by a name other than loopback must have that name lis
   A proxy that rewrites `Host` to `127.0.0.1:8090` needs no host entry.
 - Publishing a container port on the host (`-p 127.0.0.1:8090:8090`) needs no setting,
   because clients on the host send `Host: 127.0.0.1:8090`.
+
+### Browser requests and the WebUI
+
+A request that carries `Origin` or any `Sec-Fetch-*` header is treated as coming from a
+browser. Unless its origin is in `EINHERI_API_ALLOWED_ORIGINS` (or it is a request with
+`Sec-Fetch-Site: same-origin` and no `Origin` to an allowlisted public name, such as a
+page behind a reverse proxy), a browser request must:
+
+- have a valid WebUI session cookie (`einheri_session_<port>`), for every method
+  (`session`; `origin` when the request carries Einheri's own origin but no session),
+- not be `Sec-Fetch-Site: same-site`, which is how browsers label a page served on
+  another port of the same loopback host (`fetch_site`),
+- send the session's CSRF token as `X-Einheri-CSRF` on `POST`, `PUT`, `PATCH` and
+  `DELETE` (`csrf`),
+- stay inside the WebUI browser scope (`browser_scope`): `GET /health`, `GET /ready`,
+  `GET /v1/models`, `GET /ui/api/session`, `POST /ui/api/logout`, and on
+  `/v1/conversations` list, create, get, `PATCH`, delete one, list messages, send a
+  message and cancel. A message sent this way may not set `execution_mode` (other than
+  `local_only`), `allow_cloud`, `allow_knowledge_cloud`, `tools_enabled`,
+  `allow_mutations` or `knowledge`.
+
+`GET /`, `GET /ui/` (including the `?token=` login link) and `GET /ui/assets/*` are
+exempt, so the page loads and the sign-in screen can show. Requests without `Origin` or
+`Sec-Fetch-*` headers are unchanged.
+
+WebUI routes:
+
+| Route | Use |
+| --- | --- |
+| `GET /` | Redirects (`307`) to `/ui/` |
+| `GET /ui/?token=...` | Exchanges a one-time login token for the session cookie, then `303` to `/ui/` |
+| `GET /ui/`, `GET /ui/assets/*` | The page and its content-hashed assets |
+| `GET /ui/api/session` | `{authenticated, csrf_token, conversations_enabled, version}`; `401 WEBUI_UNAUTHORIZED` without a session |
+| `POST /ui/api/logout` | Ends the session and clears the cookie |
+| `POST /ui/api/login-token` | Used by `ein ui`: `Authorization: Bearer <secret from the runtime file>`; never reachable from a browser |
+
+With `EINHERI_WEBUI_ENABLED=false` these routes return `404` and no session can exist, so
+every browser request that is not from an allowlisted origin is rejected.
 
 ## Health
 

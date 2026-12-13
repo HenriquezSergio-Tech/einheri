@@ -17,12 +17,31 @@
 - Python SDK conversation methods on `EinheriClient`.
 - Settings: `EINHERI_CONVERSATIONS_ENABLED` (default `true`) and
   `EINHERI_CONVERSATION_CONTEXT_TOKENS_<ALIAS>`.
+- Phase 8B WebUI: `ein serve` serves a browser chat UI at `/ui/` (conversation sidebar
+  with pagination, rename and delete; streaming replies; stop; local model picker;
+  markdown with code highlighting and copy; light and dark themes). `GET /` redirects to
+  `/ui/`. The built assets ship in the wheel and sdist; installing needs no Node.
+- `ein serve` prints a one-time WebUI login link. `ein ui` prints a fresh one for a
+  running server.
+- Setting: `EINHERI_WEBUI_ENABLED` (default `true`).
+- WebUI routes: `/ui/api/session`, `/ui/api/logout`, and `/ui/api/login-token` (for
+  `ein ui` only). New error codes `WEBUI_UNAUTHORIZED` (401) and `WEBUI_NOT_BUILT` (503).
 
 ### Security
 
 - Conversation text never enters telemetry or audit records, even with
   `storage.log_content` enabled. History replayed to a model is untrusted. Cloud,
   sensitivity, tool, and mutation authority come only from the current turn.
+- WebUI sessions: a single-use login token (10 minutes, stored only as a digest, redacted
+  from access logs) is exchanged for an `HttpOnly`, `SameSite=Strict` cookie. A per-session
+  CSRF token is required on `POST`, `PUT`, `PATCH` and `DELETE`. Sessions live in memory.
+- A browser session is limited to health, models and the basic conversation routes, and
+  cannot set cloud, tools, mutations, knowledge or a non-local execution mode on a turn.
+- `/ui/` responses carry a strict Content-Security-Policy (no inline code, no remote
+  images), `Cross-Origin-Opener-Policy`, `Referrer-Policy: no-referrer` and `nosniff`.
+  Assistant output is rendered with raw HTML disabled and sanitized with DOMPurify;
+  markdown images are shown as text, never loaded.
+- The release SBOM lists the npm packages bundled into the WebUI.
 
 ### Changed
 
@@ -32,6 +51,22 @@
   `success`.
 - `EinheriClient.chat_stream` raises `EinheriAPIError` for HTTP error responses. It
   previously failed with an unread-response error.
+- The request boundary now treats any request with an `Origin` or `Sec-Fetch-*` header as
+  a browser request. Unless its origin is in `EINHERI_API_ALLOWED_ORIGINS`, it needs a
+  WebUI session (and CSRF on state-changing methods) and stays within the WebUI's routes;
+  only `/`, `/ui/` and `/ui/assets/*` are exempt. Opening `/health`, `/metrics` or `/docs`
+  in a browser tab is now rejected; use `curl`. `Sec-Fetch-Site: cross-site` is rejected
+  on every route unless the request's `Origin` is allowlisted (so browser apps on
+  allowlisted origins work as in 0.1.2, but links to `/ui/` from other websites do not),
+  and `same-site` on API routes. A request without `Origin` counts as allowlisted through
+  its `Host` (a reverse proxy) only with `Sec-Fetch-Site: same-origin`. Requests without these headers (CLI, SDK,
+  `curl`, server-to-server) are unchanged.
+- The MCP server's HTTP transport, when bound to loopback, now allows only browser
+  origins on its exact bound port (`http://127.0.0.1:<port>`, `http://localhost:<port>`,
+  `http://[::1]:<port>`) instead of any port. List other origins in
+  `EINHERI_MCP_SERVER_ALLOWED_ORIGINS`.
+- Building a release (`scripts/release-check.sh`, CI, `release.yml`, the container image)
+  now builds the WebUI first and needs Node LTS (`webui/.nvmrc`).
 
 ### Upgrade notes
 

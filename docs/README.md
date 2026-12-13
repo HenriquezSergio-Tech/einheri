@@ -38,6 +38,7 @@ Use this index when adopting or operating Einheri.
 - [Migrations](architecture/migrations.md)
 - [Orchestration](architecture/orchestration.md)
 - [Streaming](architecture/streaming.md)
+- [WebUI](architecture/webui.md)
 - [API Compatibility](architecture/api-compatibility.md)
 - [Concurrency and Backpressure](architecture/concurrency-backpressure.md)
 - [Host Independence](architecture/host-independence.md)
