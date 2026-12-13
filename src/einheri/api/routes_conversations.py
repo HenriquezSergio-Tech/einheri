@@ -134,6 +134,7 @@ async def post_message(
     body: ConversationMessageCreateRequest,
     service: Service,
 ) -> StreamingResponse:
+    _require_browser_scope(request, body)
     turn = service.start_turn(
         conversation_id,
         _options(body),
@@ -194,6 +195,30 @@ async def export_conversation(
         exported,
         headers={"content-disposition": f'attachment; filename="{filename}.json"'},
     )
+
+
+# Authority fields a WebUI browser session may not set in 8B (cloud consent, tools and
+# knowledge UIs arrive in 8C). Values are the defaults that are allowed.
+BROWSER_AUTHORITY_DEFAULTS: dict[str, Any] = {
+    "execution_mode": "local_only",
+    "allow_cloud": False,
+    "allow_knowledge_cloud": False,
+    "tools_enabled": False,
+    "allow_mutations": False,
+    "knowledge": None,
+}
+
+
+def _require_browser_scope(request: Request, body: ConversationTurnOptions) -> None:
+    if getattr(request.state, "browser_session", None) is None:
+        return
+    for name, allowed in BROWSER_AUTHORITY_DEFAULTS.items():
+        if getattr(body, name) != allowed:
+            raise OrchestrationError(
+                "REQUEST_BOUNDARY_REJECTED",
+                f"The WebUI cannot set {name} yet.",
+                {"check": "browser_scope", "field": name},
+            )
 
 
 def _options(body: ConversationTurnOptions) -> ConversationTurnOptions:

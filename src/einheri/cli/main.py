@@ -682,22 +682,103 @@ def serve(
         typer.echo(f"port unavailable: {bind_host}:{bind_port} ({bind_error})", err=True)
         raise typer.Exit(1)
 
+    from einheri.webui import WebUIState, login_url
+    from einheri.webui.runtime import RuntimeFileError, remove_runtime_file, write_runtime_file
+
+    webui = WebUIState.for_serve() if settings.webui.enabled else None
+    runtime_path: Path | None = None
+    if webui is not None and webui.secret is not None:
+        try:
+            runtime_path = write_runtime_file(bind_port, webui.secret)
+        except (RuntimeFileError, OSError) as exc:
+            typer.echo(f"webui: {exc}", err=True)
+            raise typer.Exit(1) from exc
+
     config_path = Path(os.environ.get("EINHERI_CONFIG", paths.config_file))
     typer.echo(f"service: einheri {get_version()}", err=True)
-    typer.echo(f"bind: http://{bind_host}:{bind_port}", err=True)
+    typer.echo(f"bind: http://{_url_host(bind_host, bind_port)}", err=True)
     typer.echo(f"profile: {settings.profile}", err=True)
     typer.echo(f"config: {config_path}", err=True)
     typer.echo(f"database: {settings.storage.database_path}", err=True)
+    if webui is None:
+        typer.echo("webui: disabled (EINHERI_WEBUI_ENABLED=false)", err=True)
+    elif not webui.built:
+        typer.echo(
+            "webui: assets not built; run `npm ci && npm run build` in webui/ to enable /ui/",
+            err=True,
+        )
+    else:
+        token = webui.sessions.mint_login_token()
+        typer.echo(f"webui: {login_url(_url_host(bind_host, bind_port), token)}", err=True)
+        typer.echo("webui: link works once, for 10 minutes; `ein ui` prints a new one", err=True)
 
     import uvicorn
 
-    uvicorn.run(
-        "einheri.main:create_app",
-        factory=True,
-        host=bind_host,
-        port=bind_port,
-        log_level=settings.log_level.lower(),
-    )
+    from einheri.main import use_webui_for_serve
+
+    use_webui_for_serve(webui)
+    try:
+        uvicorn.run(
+            "einheri.main:create_app",
+            factory=True,
+            host=bind_host,
+            port=bind_port,
+            log_level=settings.log_level.lower(),
+        )
+    finally:
+        if runtime_path is not None:
+            remove_runtime_file(runtime_path)
+
+
+@app.command("ui")
+def ui(
+    host: Annotated[str | None, typer.Option("--host")] = None,
+    port: Annotated[int | None, typer.Option("--port", min=1, max=65535)] = None,
+) -> None:
+    """Print a fresh one-time WebUI login URL for a running `ein serve`."""
+    try:
+        settings = load_settings()
+    except (ValidationError, OfflinePolicyViolation, ValueError) as exc:
+        typer.echo(f"config error: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    target_host = host or settings.host
+    target_port = port or settings.port
+    if not _loopback_host(target_host):
+        typer.echo("ein ui only reaches a server on 127.0.0.1, localhost or ::1", err=True)
+        raise typer.Exit(2)
+
+    import httpx
+
+    from einheri.webui.runtime import RuntimeFileError, read_runtime_file
+
+    try:
+        secret = read_runtime_file(target_port)["secret"]
+    except RuntimeFileError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    url = f"http://{_url_host(target_host, target_port)}/ui/api/login-token"
+    try:
+        response = httpx.post(url, headers={"authorization": f"Bearer {secret}"}, timeout=10)
+    except httpx.HTTPError as exc:
+        typer.echo(f"error: cannot reach Einheri at {url}: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    if response.status_code != 200:
+        typer.echo(f"error: {_error_message(response)}", err=True)
+        raise typer.Exit(1)
+    typer.echo(response.json()["login_url"])
+    typer.echo("The link works once, for 10 minutes.", err=True)
+
+
+def _url_host(host: str, port: int) -> str:
+    return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+
+
+def _error_message(response) -> str:
+    try:
+        error = response.json()["error"]
+        return f"{error['code']}: {error['message']}"
+    except (ValueError, KeyError, TypeError):
+        return f"HTTP {response.status_code}"
 
 
 @app.command()
