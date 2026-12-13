@@ -33,7 +33,11 @@ from einheri.mcp_server.models import (
     MCP_EXPORT_BACKEND_NOT_SUPPORTED,
     MCP_EXPORT_RISK_NOT_SUPPORTED,
 )
-from einheri.mcp_server.server import McpServerHttpConfigError, validate_http_bind
+from einheri.mcp_server.server import (
+    McpServerHttpConfigError,
+    _default_allowed_origins,
+    validate_http_bind,
+)
 from einheri.storage.knowledge import KnowledgeRepository
 from einheri.storage.mcp_server import (
     McpServerExportRepository,
@@ -1318,3 +1322,14 @@ def test_mcp_server_grant_schema_hash_pinning_blocks_drift(tmp_path):
     assert service_b.list_grants("client")[0].state == "SCHEMA_CHANGED"
     service_b.grant_tool("client", "test.read")
     assert service_b.list_grants("client")[0].state == "ACTIVE"
+
+
+def test_mcp_server_default_origins_name_the_exact_port():
+    for host in ("127.0.0.1", "localhost", "::1"):
+        assert _default_allowed_origins(host, 8765) == [
+            "http://127.0.0.1:8765",
+            "http://localhost:8765",
+            "http://[::1]:8765",
+        ]
+    assert not any("*" in origin for origin in _default_allowed_origins("127.0.0.1", 8765))
+    assert _default_allowed_origins("mcp.example", 9443) == ["https://mcp.example:9443"]

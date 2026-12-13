@@ -267,7 +267,8 @@ def _default_allowed_hosts(host: str, port: int) -> list[str]:
 
 def _default_allowed_origins(host: str, port: int) -> list[str]:
     if host in {"127.0.0.1", "localhost", "::1"}:
-        return ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]
+        # The exact bound port only: a wildcard would admit any local web app.
+        return [f"http://127.0.0.1:{port}", f"http://localhost:{port}", f"http://[::1]:{port}"]
     return [f"https://{host}:{port}"]
 
 
