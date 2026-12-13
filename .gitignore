@@ -16,6 +16,10 @@ build/
 dist/
 *.egg-info/
 
+# WebUI: dependencies, and the build output shipped in the wheel (see docs/architecture/webui.md)
+/webui/node_modules/
+/src/einheri/webui/static/
+
 # Local configuration and secrets
 .env
 .env.*
