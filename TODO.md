@@ -586,6 +586,28 @@ starting, so work is not duplicated.
     Changes").
 - **Contributor type:** Advanced
 
+### P1-15: Install locked dependencies in the container image
+
+- **Status:** Planned
+- **Labels:** `security-hardening`
+- **Description:** The container image installs its Python dependencies unlocked. The final
+  stage of the `Dockerfile` runs `pip install` on the wheel, which resolves against PyPI at
+  build time and ignores `uv.lock`. Two builds of the same commit can therefore ship
+  different dependency versions, none of them checked against the lockfile's hashes.
+- **Proposed fix:** In the build stage, run
+  `uv export --frozen --no-dev --no-emit-project --format requirements-txt` to produce
+  `requirements.txt` (this needs a pinned `uv` in that stage). In the final stage, run
+  `pip install --require-hashes -r requirements.txt`, then install the wheel with
+  `--no-deps`.
+- **Area:** `Dockerfile`, `docs/operations/container.md`
+- **Dependencies:** None
+- **Skills:** Python packaging, uv, OCI images
+- **Acceptance criteria:**
+  - The versions installed in the image match `uv.lock`.
+  - A hash mismatch fails the build.
+  - `pip check` passes in the image, and `ein serve` starts.
+- **Contributor type:** Intermediate
+
 ---
 
 ## Priority 2: Maintainer-led improvements
@@ -733,6 +755,39 @@ designs in issues first.
   to the default layout.
 - **Contributor type:** Intermediate
 
+### P2-11: Pin the Python base image by digest
+
+- **Status:** Planned
+- **Description:** The `Dockerfile` pins `node:24-slim` by digest, but both
+  `python:3.12-slim` stages use the mutable tag. Pin them by digest too. Dependabot's
+  `docker` ecosystem can keep digests fresh, but `.github/dependabot.yml` does not configure
+  it today (only `github-actions` and `npm`), so the existing Node digest is not updated
+  automatically either. Add the ecosystem in the same change.
+- **Area:** `Dockerfile`, `.github/dependabot.yml`
+- **Dependencies:** None
+- **Skills:** OCI images, Dependabot
+- **Acceptance criteria:** Every external `FROM` names a digest, both Python stages use the
+  same one, and Dependabot covers the `docker` ecosystem.
+- **Contributor type:** Beginner to intermediate
+
+### P2-12: Session check for browsers that send no `Sec-Fetch-*` headers
+
+- **Status:** Planned
+- **Labels:** `security-hardening`
+- **Description:** The request boundary recognizes a browser request by its `Origin` or
+  `Sec-Fetch-*` headers. Browsers send no `Origin` on same-origin `GET`s, so a browser that
+  also sends no `Sec-Fetch-*` headers looks like `curl`, and its `GET`s bypass the session
+  and browser-scope checks of amendment A (`docs/architecture/webui.md`, section 3). All
+  current browser engines send these headers, so this affects outdated browsers.
+  State-changing requests are not affected, because they carry `Origin`.
+- **Area:** `src/einheri/api/boundary.py`, `docs/architecture/webui.md`,
+  `docs/security/security-model.md`
+- **Dependencies:** None
+- **Skills:** Web security, security design
+- **Acceptance criteria:** Either such `GET`s are recognized and checked without breaking the
+  CLI, the SDK or `curl`, or the limitation is documented as accepted in the security model.
+- **Contributor type:** Advanced
+
 ---
 
 ## Priority 3: Research and longer-term direction
@@ -792,3 +847,18 @@ any implementation.
 - **Acceptance criteria:** A design note covering migration impact and backup/restore
   compatibility.
 - **Contributor type:** Advanced
+
+### P3-05: Recover from a runtime file whose pid was reused
+
+- **Status:** Exploratory
+- **Description:** `ein serve` refuses to start when `serve-<port>.json` names a live pid
+  (amendment B in `docs/architecture/webui.md`). After a crash, the file can stay behind and
+  its pid can be reused by an unrelated process, so the server refuses to start although no
+  Einheri server is running. Consider treating the file as stale when the port is free and
+  the process is not Einheri.
+- **Area:** `src/einheri/webui/runtime.py`, `src/einheri/cli/main.py`
+- **Dependencies:** None
+- **Skills:** Python, Linux process management
+- **Acceptance criteria:** A file with a reused pid no longer blocks startup, while a file
+  owned by a running Einheri server is still never replaced.
+- **Contributor type:** Intermediate
