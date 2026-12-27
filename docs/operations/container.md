@@ -5,6 +5,15 @@ Einheri wheel with those assets, and installs the wheel into a slim Python runti
 runs as a non-root user. Node is not in the final image. The image does not bundle Ollama
 or model weights.
 
+Build it with Podman in the Docker image format:
+
+```bash
+podman build --format docker -t einheri:local .
+```
+
+Podman's default OCI image format has no health check field, so a plain `podman build`
+drops the image's `HEALTHCHECK` (with a warning). `--format docker` keeps it.
+
 The container command keeps the native API bound to `127.0.0.1` inside the container. For
 local-only Linux operation, prefer host networking when that boundary is desired:
 
