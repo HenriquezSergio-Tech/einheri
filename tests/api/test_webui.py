@@ -628,6 +628,40 @@ async def test_root_redirects_to_ui(harness: Harness):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("path", "status"),
+    [
+        ("/", 307),
+        ("/ui", 307),
+        ("/ui/", 200),
+        ("/ui/?token=not-a-real-token", 303),
+        ("/ui/assets/index-Fixture1.js", 200),
+        ("/ui/assets/index-Fixture2.css", 200),
+    ],
+)
+async def test_head_matches_get_without_a_body(harness: Harness, path: str, status: int):
+    async with harness.client() as client:
+        for headers in (NAVIGATION, {}):
+            get = await client.get(path, headers=headers)
+            head = await client.head(path, headers=headers)
+            assert get.status_code == head.status_code == status
+            assert dict(head.headers) == dict(get.headers)
+            assert head.content == b""
+
+
+@pytest.mark.asyncio
+async def test_head_does_not_consume_the_login_token(harness: Harness):
+    token = harness.webui.sessions.mint_login_token()
+    async with harness.client() as client:
+        head = await client.head(f"/ui/?token={token}", headers=NAVIGATION)
+        login = await client.get(f"/ui/?token={token}", headers=NAVIGATION)
+    assert head.status_code == 303
+    assert head.headers["location"] == "/ui/"
+    assert "set-cookie" not in head.headers
+    assert COOKIE in _set_cookie(login)
+
+
+@pytest.mark.asyncio
 async def test_asset_paths_cannot_escape_the_assets_directory(harness: Harness):
     async with harness.client() as client:
         for path in (
