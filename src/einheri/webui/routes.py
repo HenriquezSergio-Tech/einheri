@@ -29,6 +29,7 @@ ASSET_TYPES = {
 }
 NO_STORE = {"cache-control": "no-store"}
 IMMUTABLE = {"cache-control": "public, max-age=31536000, immutable"}
+PAGE_METHODS = ["GET", "HEAD"]
 
 
 def _webui(request: Request) -> WebUIState:
@@ -49,19 +50,19 @@ def _session(request: Request, webui: WebUIState) -> BrowserSession | None:
     return webui.sessions.lookup(request.cookies.get(_cookie(request)))
 
 
-@router.get("/")
+@router.api_route("/", methods=PAGE_METHODS)
 async def root(request: Request) -> Response:
     _webui(request)
     return RedirectResponse("/ui/", status_code=307)
 
 
-@router.get("/ui")
+@router.api_route("/ui", methods=PAGE_METHODS)
 async def ui_no_slash(request: Request) -> Response:
     _webui(request)
     return RedirectResponse("/ui/", status_code=307)
 
 
-@router.get("/ui/")
+@router.api_route("/ui/", methods=PAGE_METHODS)
 async def index(
     request: Request,
     token: Annotated[str | None, Query(max_length=128)] = None,
@@ -70,7 +71,8 @@ async def index(
     if token is not None:
         # Exchange the one-time token, then drop it from the address bar.
         response = RedirectResponse("/ui/", status_code=303, headers=NO_STORE)
-        opened = webui.sessions.exchange(token)
+        # HEAD must stay safe: a link checker or preview may not use up the token.
+        opened = webui.sessions.exchange(token) if request.method == "GET" else None
         if opened is not None:
             response.set_cookie(
                 _cookie(request), opened[0], httponly=True, samesite="strict", path="/"
@@ -86,7 +88,7 @@ async def index(
     )
 
 
-@router.get("/ui/assets/{asset_path:path}")
+@router.api_route("/ui/assets/{asset_path:path}", methods=PAGE_METHODS)
 async def asset(request: Request, asset_path: str) -> Response:
     webui = _webui(request)
     root = (webui.static_dir / "assets").resolve()
