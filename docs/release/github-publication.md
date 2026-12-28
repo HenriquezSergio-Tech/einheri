@@ -117,6 +117,7 @@ Required check names for step 9:
 - `Quality (Python 3.13)`
 - `Build distributions`
 - `Commit checks (DCO and whitespace)` (runs on pull requests only)
+- `WebUI` (not among the four recorded on 2026-12-01 in step 9)
 
 Do **not** push a `v*` tag yet. The first release is step 12.
 
@@ -218,6 +219,11 @@ Recorded 2026-12-01: ruleset `main` (ID `28448331`) is active.
   land on `main` individually, with their `Signed-off-by` trailers preserved. Merge commits
   and squash merges are disabled.
 
+Recorded 2026-12-28 (UTC): the transfer to the HenriquezSergio-Tech organization removed
+the ruleset's bypass list. `main` now has no bypass actors; every change lands through a
+pull request with the five required checks (the four above plus `WebUI`). Organization
+owners can still edit the ruleset itself.
+
 ### 10. Tag Rulesets (`P0b-03`, done 2026-12-01)
 
 Settings → Rules → Rulesets → New tag ruleset:
@@ -231,9 +237,18 @@ Recorded 2026-12-01:
   for `v*` and `einheri-phase*` tags.
 - `release-tag-creation` (ID `28448334`) allows only admins to create `v*` tags.
 
+Recorded 2026-12-28 (UTC): the transfer also emptied the `release-tag-creation` bypass
+list, which blocked `v0.2.0` with GH013. The ruleset now allows organization owners
+(`OrganizationAdmin`, bypass mode `always`) to create `v*` tags. `tags-immutable` still has
+no bypass.
+
 Because `tags-immutable` has no bypass, a pushed `v*` tag can never be deleted or moved.
 Push a release tag only after its commit is final. Recover from a failed release by
 releasing a new version.
+
+After any future repository transfer:
+
+- [ ] Re-check every ruleset's `bypass_actors` and `current_user_can_bypass`.
 
 ### 11. Release Environment (`P0b-04`, done 2026-12-01)
 
