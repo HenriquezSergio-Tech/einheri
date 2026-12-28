@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-28
+
 ### Added
 
 - Phase 8A conversation history. Schema migration 2 adds `conversations` and
@@ -54,13 +56,14 @@
 - The request boundary now treats any request with an `Origin` or `Sec-Fetch-*` header as
   a browser request. Unless its origin is in `EINHERI_API_ALLOWED_ORIGINS`, it needs a
   WebUI session (and CSRF on state-changing methods) and stays within the WebUI's routes;
-  only `/`, `/ui/` and `/ui/assets/*` are exempt. Opening `/health`, `/metrics` or `/docs`
-  in a browser tab is now rejected; use `curl`. `Sec-Fetch-Site: cross-site` is rejected
-  on every route unless the request's `Origin` is allowlisted (so browser apps on
-  allowlisted origins work as in 0.1.2, but links to `/ui/` from other websites do not),
-  and `same-site` on API routes. A request without `Origin` counts as allowlisted through
-  its `Host` (a reverse proxy) only with `Sec-Fetch-Site: same-origin`. Requests without these headers (CLI, SDK,
-  `curl`, server-to-server) are unchanged.
+  only `/`, `/ui/` and `/ui/assets/*` are exempt. Opening `/metrics` or `/docs` in a
+  browser tab is now rejected, and so is `/health` without a WebUI session; use `curl`.
+  `Sec-Fetch-Site: cross-site` is rejected on every route unless the request's `Origin` is
+  allowlisted (so browser apps on allowlisted origins work as in 0.1.2, but links to
+  `/ui/` from other websites do not), and `same-site` on API routes. A request without
+  `Origin` counts as allowlisted through its `Host` (a reverse proxy) only with
+  `Sec-Fetch-Site: same-origin`. Requests without these headers (CLI, SDK, `curl`,
+  server-to-server) are unchanged.
 - The MCP server's HTTP transport, when bound to loopback, now allows only browser
   origins on its exact bound port (`http://127.0.0.1:<port>`, `http://localhost:<port>`,
   `http://[::1]:<port>`) instead of any port. List other origins in
@@ -73,9 +76,20 @@
 
 ### Upgrade notes
 
-- Startup migrates the database to schema version 2. Einheri 0.1.1 refuses a version 2
-  database and a version 2 backup. To downgrade, restore a backup taken before the
-  upgrade.
+- Back up before upgrading (`ein backup create`). The first start migrates the database to
+  schema version 2. Einheri 0.1.x refuses a version 2 database and a version 2 backup, so
+  downgrading requires restoring a backup taken before the upgrade.
+- Browser requests (any request with an `Origin` or `Sec-Fetch-*` header) now need a WebUI
+  session. `/health`, `/metrics` and `/docs` opened in a browser tab return `403`; use
+  `curl`. In a browser signed in to the WebUI, `/health` does open. Origins listed in
+  `EINHERI_API_ALLOWED_ORIGINS` need no session.
+- The MCP server's default allowed origins are narrowed to its exact bound port. List any
+  other browser origin in `EINHERI_MCP_SERVER_ALLOWED_ORIGINS`.
+- `ein serve` now waits at most 10 seconds for open requests when it is stopped.
+- Building from a git checkout needs Node LTS (`webui/.nvmrc`). Installing the wheel or
+  the sdist does not.
+- The repository moved to <https://github.com/HenriquezSergio-Tech/einheri>. Old URLs
+  redirect.
 
 ## 0.1.2 - 2026-12-12
 
