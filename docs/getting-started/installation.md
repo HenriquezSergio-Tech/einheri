@@ -14,7 +14,7 @@ ein doctor
 ```
 
 Einheri is not published to PyPI. Download the wheel and `SHA256SUMS` from
-[GitHub Releases](https://github.com/henriquezsergio728-tech/einheri/releases) and verify
+[GitHub Releases](https://github.com/HenriquezSergio-Tech/einheri/releases) and verify
 the checksum with `sha256sum -c SHA256SUMS --ignore-missing` before installing.
 
 ## Users: pip-Compatible Wheel
@@ -49,7 +49,7 @@ See [container operations](../operations/container.md).
 Use this path when changing Einheri itself:
 
 ```bash
-git clone https://github.com/henriquezsergio728-tech/einheri.git
+git clone https://github.com/HenriquezSergio-Tech/einheri.git
 cd einheri
 UV_CACHE_DIR=/tmp/einheri-uv-cache uv sync --extra dev
 UV_CACHE_DIR=/tmp/einheri-uv-cache uv run ein --version

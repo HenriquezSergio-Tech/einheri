@@ -8,8 +8,8 @@ body:
         Einheri favors small, governed, local-first features. Proposals that change tool
         authority, approvals, authentication, authorization, MCP grants, cloud routing,
         workspace confinement, or privacy need maintainer discussion before any code is
-        written. See [CONTRIBUTING.md](https://github.com/henriquezsergio728-tech/einheri/blob/main/CONTRIBUTING.md)
-        and [TODO.md](https://github.com/henriquezsergio728-tech/einheri/blob/main/TODO.md).
+        written. See [CONTRIBUTING.md](https://github.com/HenriquezSergio-Tech/einheri/blob/main/CONTRIBUTING.md)
+        and [TODO.md](https://github.com/HenriquezSergio-Tech/einheri/blob/main/TODO.md).
   - type: textarea
     id: problem
     attributes:

@@ -10,7 +10,7 @@ body:
         **Security issues do not belong here.** If the bug lets a prompt, retrieved
         knowledge, tool output, MCP metadata, or a client gain authority it should not
         have, or exposes secrets or private data, report it privately as described in
-        [SECURITY.md](https://github.com/henriquezsergio728-tech/einheri/blob/main/SECURITY.md).
+        [SECURITY.md](https://github.com/HenriquezSergio-Tech/einheri/blob/main/SECURITY.md).
 
         Remove API keys, tokens, private paths, and document contents from everything
         you paste.

@@ -1,10 +1,10 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability (private)
-    url: https://github.com/henriquezsergio728-tech/einheri/security/advisories/new
+    url: https://github.com/HenriquezSergio-Tech/einheri/security/advisories/new
     about: >-
       Never report vulnerabilities in public issues. Use GitHub private vulnerability
       reporting. See SECURITY.md.
   - name: Security policy
-    url: https://github.com/henriquezsergio728-tech/einheri/blob/main/SECURITY.md
+    url: https://github.com/HenriquezSergio-Tech/einheri/blob/main/SECURITY.md
     about: Supported versions, scope, and what to include in a private report.

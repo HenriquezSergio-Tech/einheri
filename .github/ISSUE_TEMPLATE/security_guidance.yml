@@ -10,8 +10,8 @@ body:
         If you found a way to bypass authorization, gain tool or mutation authority, escape
         workspace confinement, leak secrets or private data, or route to the cloud against
         policy, **do not file it here**. Report it privately:
-        [Report a vulnerability](https://github.com/henriquezsergio728-tech/einheri/security/advisories/new).
-        See [SECURITY.md](https://github.com/henriquezsergio728-tech/einheri/blob/main/SECURITY.md).
+        [Report a vulnerability](https://github.com/HenriquezSergio-Tech/einheri/security/advisories/new).
+        See [SECURITY.md](https://github.com/HenriquezSergio-Tech/einheri/blob/main/SECURITY.md).
 
         Use this form only for public topics: questions about the documented security
         model, defense-in-depth suggestions, documentation gaps, or hardening of

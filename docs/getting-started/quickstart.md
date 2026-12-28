@@ -26,13 +26,13 @@ There are two ways to install. Use **A** to run Einheri and **B** to work on its
 ### A. Install a release wheel (recommended)
 
 Download the wheel and its checksums from the
-[v0.1.2 release](https://github.com/henriquezsergio728-tech/einheri/releases/tag/v0.1.2),
+[v0.1.2 release](https://github.com/HenriquezSergio-Tech/einheri/releases/tag/v0.1.2),
 then verify the wheel before installing it:
 
 ```bash
 mkdir -p ~/einheri-release && cd ~/einheri-release
-curl -fLO https://github.com/henriquezsergio728-tech/einheri/releases/download/v0.1.2/einheri-0.1.2-py3-none-any.whl
-curl -fLO https://github.com/henriquezsergio728-tech/einheri/releases/download/v0.1.2/SHA256SUMS
+curl -fLO https://github.com/HenriquezSergio-Tech/einheri/releases/download/v0.1.2/einheri-0.1.2-py3-none-any.whl
+curl -fLO https://github.com/HenriquezSergio-Tech/einheri/releases/download/v0.1.2/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
@@ -59,7 +59,7 @@ Expected output: `einheri 0.1.2`.
 ### B. Run from source (development)
 
 ```bash
-git clone https://github.com/henriquezsergio728-tech/einheri.git ~/einheri && cd ~/einheri && uv sync --extra dev && uv run ein --version
+git clone https://github.com/HenriquezSergio-Tech/einheri.git ~/einheri && cd ~/einheri && uv sync --extra dev && uv run ein --version
 ```
 
 `--extra dev` installs the test and lint tools. They are declared as an optional extra in

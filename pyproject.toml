@@ -43,11 +43,11 @@ dev = [
 ein = "einheri.cli.main:app"
 
 [project.urls]
-Homepage = "https://github.com/henriquezsergio728-tech/einheri"
-Source = "https://github.com/henriquezsergio728-tech/einheri"
-Documentation = "https://github.com/henriquezsergio728-tech/einheri/tree/main/docs"
-Issues = "https://github.com/henriquezsergio728-tech/einheri/issues"
-Changelog = "https://github.com/henriquezsergio728-tech/einheri/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/HenriquezSergio-Tech/einheri"
+Source = "https://github.com/HenriquezSergio-Tech/einheri"
+Documentation = "https://github.com/HenriquezSergio-Tech/einheri/tree/main/docs"
+Issues = "https://github.com/HenriquezSergio-Tech/einheri/issues"
+Changelog = "https://github.com/HenriquezSergio-Tech/einheri/blob/main/CHANGELOG.md"
 
 [build-system]
 requires = ["hatchling"]

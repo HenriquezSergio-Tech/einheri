@@ -1,6 +1,6 @@
 # Einheri
 
-[![CI](https://github.com/henriquezsergio728-tech/einheri/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/henriquezsergio728-tech/einheri/actions/workflows/ci.yml)
+[![CI](https://github.com/HenriquezSergio-Tech/einheri/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HenriquezSergio-Tech/einheri/actions/workflows/ci.yml)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Status: beta](https://img.shields.io/badge/status-technical%20beta-orange)](docs/release/beta-readiness.md)
@@ -104,7 +104,7 @@ Start with the copy/paste guide:
 - [Troubleshooting](docs/getting-started/troubleshooting.md)
 
 Install from a release wheel. Download it with `SHA256SUMS` from
-[GitHub Releases](https://github.com/henriquezsergio728-tech/einheri/releases), then:
+[GitHub Releases](https://github.com/HenriquezSergio-Tech/einheri/releases), then:
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
