@@ -73,8 +73,9 @@ without `Origin` whose `Host` is an allowlisted origin (a reverse proxy), a brow
 request needs a valid WebUI session for every method, a valid `X-Einheri-CSRF` header on `POST`, `PUT`, `PATCH` and `DELETE`, a
 `Sec-Fetch-Site` other than `same-site`, and must stay inside the WebUI browser scope (see
 [WebUI](#webui)). Only `GET /`, `/ui/` (including the one-time login link) and
-`/ui/assets/*` are exempt. Opening `/health` or `/docs` in a browser tab is therefore
-rejected.
+`/ui/assets/*` are exempt. Opening `/metrics` or `/docs` in a browser tab is
+therefore always rejected, while `/health` and `/v1/models` are in the browser scope and
+are rejected unless that browser is signed in to the WebUI.
 
 Clients that send neither `Origin` nor `Sec-Fetch-*` headers (the CLI, the Python SDK,
 `curl`, server-to-server callers) are unaffected when they address a loopback or allowed

@@ -20,7 +20,7 @@ Einheri is in **technical beta**. It is not GA and has no production certificati
 | Version | Supported |
 | --- | --- |
 | `main` | Yes, fixes land here first |
-| Latest `0.1.x` release | Yes |
+| Latest `0.2.x` release | Yes |
 | Anything older | No |
 
 There are no long-term support branches. Security fixes ship in a new release from `main`.

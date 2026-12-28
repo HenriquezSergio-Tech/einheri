@@ -462,8 +462,10 @@ Configured origins are unaffected. This is a behavior change and is listed under
 - **The login token shows in the terminal and browser history.** It is single use, lasts
   10 minutes and is redacted from access logs. Link-preview bots could burn it; `ein ui`
   mints another.
-- **Browser tabs on API routes now get 403.** `/health`, `/docs` and `/metrics` opened in
-  a tab are browser requests without a session. This is in the CHANGELOG; use `curl`.
+- **Browser tabs on API routes now get 403.** `/metrics` and `/docs` opened in a tab are
+  always rejected; `/health` and `/v1/models` are in the browser scope, so they are
+  rejected unless that browser is signed in to the WebUI. This is in the CHANGELOG; use
+  `curl`.
 - **npm supply chain**:
   - a committed lockfile and `npm ci --ignore-scripts`
   - four direct runtime packages

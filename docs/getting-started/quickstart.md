@@ -26,26 +26,26 @@ There are two ways to install. Use **A** to run Einheri and **B** to work on its
 ### A. Install a release wheel (recommended)
 
 Download the wheel and its checksums from the
-[v0.1.2 release](https://github.com/HenriquezSergio-Tech/einheri/releases/tag/v0.1.2),
+[v0.2.0 release](https://github.com/HenriquezSergio-Tech/einheri/releases/tag/v0.2.0),
 then verify the wheel before installing it:
 
 ```bash
 mkdir -p ~/einheri-release && cd ~/einheri-release
-curl -fLO https://github.com/HenriquezSergio-Tech/einheri/releases/download/v0.1.2/einheri-0.1.2-py3-none-any.whl
-curl -fLO https://github.com/HenriquezSergio-Tech/einheri/releases/download/v0.1.2/SHA256SUMS
+curl -fLO https://github.com/HenriquezSergio-Tech/einheri/releases/download/v0.2.0/einheri-0.2.0-py3-none-any.whl
+curl -fLO https://github.com/HenriquezSergio-Tech/einheri/releases/download/v0.2.0/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-Expected output: `einheri-0.1.2-py3-none-any.whl: OK`. Do not install the wheel if the check
+Expected output: `einheri-0.2.0-py3-none-any.whl: OK`. Do not install the wheel if the check
 fails. `--ignore-missing` skips the sdist and SBOM entries that you did not download.
 
 Install it as an isolated tool and check that it works:
 
 ```bash
-uv tool install ~/einheri-release/einheri-0.1.2-py3-none-any.whl && ein --version
+uv tool install ~/einheri-release/einheri-0.2.0-py3-none-any.whl && ein --version
 ```
 
-Expected output: `einheri 0.1.2`.
+Expected output: `einheri 0.2.0`.
 
 - Einheri releases are currently marked as prereleases, and GitHub's
   `releases/latest/download/...` URLs skip prereleases. Use the versioned URLs above.
@@ -117,10 +117,8 @@ server runs, run `ein ui` in another terminal. Sessions end when the server rest
 
 Open the link from the terminal, or paste it into the address bar. Links to Einheri from
 other websites are rejected by design, so a page elsewhere cannot open or drive your local
-Einheri. Opening `/health` or `/v1/models` directly in a browser tab is rejected for the
-same reason; use `curl` for those.
-
-The WebUI ships in the next release. On 0.1.2, skip this step.
+Einheri. Opening `/metrics` or `/docs` in a browser tab is always rejected, and `/health`
+and `/v1/models` are rejected unless that browser is signed in to the WebUI; use `curl`.
 
 ## 6. Register a Workspace
 
