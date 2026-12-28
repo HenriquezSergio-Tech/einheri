@@ -16,9 +16,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "dompurify": "3.5.1",
-    "highlight.js": "11.12.0",
-    "markdown-it": "15.0.3",
+    "dompurify": "3.5.2",
+    "highlight.js": "11.13.0",
+    "markdown-it": "15.2.1",
     "preact": "11.3.0"
   },
   "devDependencies": {
