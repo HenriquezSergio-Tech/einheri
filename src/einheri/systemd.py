@@ -9,7 +9,7 @@ def render_user_unit(
 ) -> str:
     return f"""[Unit]
 Description=Einheri local-first AI runtime
-Documentation=https://codeberg.org/Serge728/einheri
+Documentation=https://github.com/HenriquezSergio-Tech/einheri
 After=network-online.target
 
 [Service]

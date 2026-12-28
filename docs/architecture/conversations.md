@@ -224,7 +224,7 @@ The OpenAI-compatible `/v1/chat/completions` endpoint stays stateless and unchan
 
 ## 7. Browser exposure (required before 8B)
 
-Fixed in 0.1.2, see https://github.com/henriquezsergio728-tech/einheri/security/advisories/GHSA-jfcv-v99f-mg9g.
+Fixed in 0.1.2, see https://github.com/HenriquezSergio-Tech/einheri/security/advisories/GHSA-jfcv-v99f-mg9g.
 
 Since 0.1.2 the app-wide middleware in `einheri.api.boundary` checks Host, Origin and
 JSON bodies on every route, `/v1/conversations` included. See

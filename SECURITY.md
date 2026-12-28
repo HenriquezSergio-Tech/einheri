@@ -31,7 +31,7 @@ There are no long-term support branches. Security fixes ship in a new release fr
 
 Report privately through GitHub private vulnerability reporting:
 
-1. Open <https://github.com/henriquezsergio728-tech/einheri/security/advisories/new>
+1. Open <https://github.com/HenriquezSergio-Tech/einheri/security/advisories/new>
    (repository **Security** tab, then **Report a vulnerability**).
 2. Fill in the advisory form. Only you and the maintainers can see it.
 

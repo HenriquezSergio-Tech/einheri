@@ -4,7 +4,10 @@ This guide lists the manual steps for publishing Einheri on GitHub. Each step ne
 repository-owner access and is performed by the maintainer. Automation in this repository
 never changes repository settings, visibility, or remotes.
 
-Repository: <https://github.com/henriquezsergio728-tech/einheri>
+Repository: <https://github.com/HenriquezSergio-Tech/einheri>
+
+Recorded 2026-12-18 (UTC): the repository was transferred from the `henriquezsergio728-tech`
+account to the `HenriquezSergio-Tech` organization. The URL above is the canonical one.
 
 The repository has been **public** since 2026-12-01, with `main` and the `einheri-phase6a` …
 `einheri-phase6f` tags pushed. Codeberg (`https://codeberg.org/Serge728/einheri`) stays a
@@ -63,7 +66,7 @@ by any automation:
 
 ```bash
 # Point origin at GitHub (SSH) and keep Codeberg as a secondary remote.
-git remote set-url origin git@github.com:henriquezsergio728-tech/einheri.git
+git remote set-url origin git@github.com:HenriquezSergio-Tech/einheri.git
 git remote add codeberg https://codeberg.org/Serge728/einheri.git   # if missing
 
 # Push the existing main branch and all tags, without force.

@@ -38,7 +38,7 @@ Fork the repository on GitHub, then clone your fork:
 ```bash
 git clone https://github.com/<your-user>/einheri.git
 cd einheri
-git remote add upstream https://github.com/henriquezsergio728-tech/einheri.git
+git remote add upstream https://github.com/HenriquezSergio-Tech/einheri.git
 git switch -c my-focused-change
 ```
 
