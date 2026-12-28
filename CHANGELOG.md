@@ -65,6 +65,9 @@
   origins on its exact bound port (`http://127.0.0.1:<port>`, `http://localhost:<port>`,
   `http://[::1]:<port>`) instead of any port. List other origins in
   `EINHERI_MCP_SERVER_ALLOWED_ORIGINS`.
+- `ein serve` waits at most 10 seconds for open requests when it is stopped, then cancels
+  them. It previously waited without a limit, so a reply still streaming at that point is
+  now cut off.
 - Building a release (`scripts/release-check.sh`, CI, `release.yml`, the container image)
   now builds the WebUI first and needs Node LTS (`webui/.nvmrc`).
 

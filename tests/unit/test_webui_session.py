@@ -5,18 +5,22 @@ from __future__ import annotations
 import json
 import logging
 import os
+import signal
 import socket
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
+import httpx
 import pytest
 from typer.testing import CliRunner
 
 from einheri.cli import main as cli_main
 from einheri.config import Settings
 from einheri.main import _LoginTokenRedactor
+from einheri.systemd import render_user_unit
 from einheri.webui.runtime import (
     RuntimeFileError,
     read_runtime_file,
@@ -220,7 +224,52 @@ def test_serve_refuses_to_start_when_a_live_server_owns_the_port(
     result = CliRunner().invoke(cli_main.app, ["serve", "--port", str(port)])
     assert result.exit_code == 1
     assert f"port {port}" in result.output
+    assert str(runtime_file(port, runtime_env)) in result.output
+    assert "If no Einheri server is running, delete this file." in result.output
     assert started == []
+
+
+@pytest.mark.parametrize(
+    ("sent", "returncode"),
+    # uvicorn re-raises SIGTERM after a graceful shutdown. systemd counts death by SIGTERM
+    # as a clean stop, and exit code 143 as a failure.
+    [(signal.SIGTERM, -signal.SIGTERM), (signal.SIGINT, 0)],
+)
+def test_serve_removes_the_runtime_file_when_stopped_by_a_signal(
+    monkeypatch, tmp_path, runtime_env, sent, returncode
+):
+    _serve_env(monkeypatch, tmp_path, runtime_env)
+    monkeypatch.delenv("EINHERI_CONFIG", raising=False)
+    port = _free_port()
+    log = tmp_path / "serve.log"
+    with log.open("wb") as output:
+        process = subprocess.Popen(
+            [sys.executable, "-m", "einheri.cli.main", "serve", "--port", str(port)],
+            stdout=output,
+            stderr=subprocess.STDOUT,
+        )
+    try:
+        _wait_until_healthy(process, port, log)
+        assert read_runtime_file(port, runtime_env)["pid"] == process.pid
+        process.send_signal(sent)
+        assert process.wait(timeout=10) == returncode, log.read_text()
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+    assert not runtime_file(port, runtime_env).exists()
+
+
+def _wait_until_healthy(process: subprocess.Popen, port: int, log: Path) -> None:
+    deadline = time.monotonic() + 15
+    with httpx.Client(trust_env=False, timeout=1) as client:
+        while time.monotonic() < deadline and process.poll() is None:
+            try:
+                client.get(f"http://127.0.0.1:{port}/health")
+                return
+            except httpx.TransportError:
+                time.sleep(0.05)
+    pytest.fail(f"ein serve did not start: {log.read_text()}")
 
 
 def test_serve_replaces_a_stale_file_prints_a_login_url_and_cleans_up(
@@ -246,6 +295,9 @@ def test_serve_replaces_a_stale_file_prints_a_login_url_and_cleans_up(
     assert seen["file"]["pid"] == os.getpid()
     assert seen["file"]["secret"] != "stale"
     assert seen["kwargs"]["port"] == port
+    # Must stay below TimeoutStopSec in the systemd unit, or systemd kills the server first.
+    assert seen["kwargs"]["timeout_graceful_shutdown"] == 10
+    assert "TimeoutStopSec=20s" in render_user_unit()
     assert seen["app"] == "einheri.main:create_app"
     assert seen["webui"].secret == seen["file"]["secret"]
     assert not runtime_file(port, runtime_env).exists()

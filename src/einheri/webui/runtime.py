@@ -67,7 +67,8 @@ def write_runtime_file(
         if isinstance(other, int) and other != owner_pid and pid_alive(other):
             raise RuntimeFileError(
                 f"another Einheri server (pid {other}) is registered for port {port} "
-                f"in {path}; stop it or choose another port"
+                f"in {path}; stop it or choose another port. "
+                "If no Einheri server is running, delete this file."
             )
     if existing is not None or path.is_symlink():
         # Stale (dead pid, unreadable or a link): unlink removes the entry itself, never
