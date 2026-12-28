@@ -852,9 +852,10 @@ any implementation.
 
 - **Status:** Exploratory
 - **Description:** `ein serve` refuses to start when `serve-<port>.json` names a live pid
-  (amendment B in `docs/architecture/webui.md`). After a crash, the file can stay behind and
-  its pid can be reused by an unrelated process, so the server refuses to start although no
-  Einheri server is running. Consider treating the file as stale when the port is free and
+  (amendment B in `docs/architecture/webui.md`). A normal stop (SIGINT or
+  SIGTERM) removes the file, but it can still stay behind after a crash or `kill -9`. If its
+  pid is then reused by an unrelated process, the server refuses to start although no
+  Einheri server is running; the error message suggests deleting the file. Consider treating the file as stale when the port is free and
   the process is not Einheri.
 - **Area:** `src/einheri/webui/runtime.py`, `src/einheri/cli/main.py`
 - **Dependencies:** None

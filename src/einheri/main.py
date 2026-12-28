@@ -64,7 +64,7 @@ _serve_webui: WebUIState | None = None
 
 
 def use_webui_for_serve(webui: WebUIState | None) -> None:
-    """Hand `ein serve`'s WebUI state (sessions and the `ein ui` secret) to the factory."""
+    """Hand `ein serve`'s WebUI state (sessions, `ein ui` secret, cleanup) to the factory."""
     global _serve_webui
     _serve_webui = webui
 
@@ -131,6 +131,10 @@ def create_app(*, webui: WebUIState | None = None) -> FastAPI:
         app.state.webui = (webui or WebUIState()) if settings.webui.enabled else None
         _redact_login_tokens_in_access_log()
         yield
+        # Here and not only in `ein serve`: uvicorn re-raises SIGTERM after shutdown, which
+        # ends the process before control returns to the command.
+        if webui is not None and webui.on_shutdown is not None:
+            webui.on_shutdown()
         await mcp_session_manager.close()
         await close_mcp_runtime_sessions()
         await provider.close()

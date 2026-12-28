@@ -7,6 +7,7 @@ shipped in the wheel through hatch ``artifacts``). See docs/architecture/webui.m
 from __future__ import annotations
 
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
@@ -30,6 +31,8 @@ class WebUIState:
     static_dir: Path = field(default_factory=default_static_dir)
     # Presented by `ein ui` as a bearer token; None disables POST /ui/api/login-token.
     secret: str | None = None
+    # Set by `ein serve` to remove its runtime file; the app lifespan calls it on shutdown.
+    on_shutdown: Callable[[], None] | None = None
 
     @classmethod
     def for_serve(cls, static_dir: Path | None = None) -> WebUIState:

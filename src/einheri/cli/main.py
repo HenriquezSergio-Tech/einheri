@@ -9,6 +9,7 @@ import socket
 import subprocess
 import time
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlparse
@@ -693,6 +694,7 @@ def serve(
         except (RuntimeFileError, OSError) as exc:
             typer.echo(f"webui: {exc}", err=True)
             raise typer.Exit(1) from exc
+        webui.on_shutdown = partial(remove_runtime_file, runtime_path)
 
     config_path = Path(os.environ.get("EINHERI_CONFIG", paths.config_file))
     typer.echo(f"service: einheri {get_version()}", err=True)
@@ -724,8 +726,12 @@ def serve(
             host=bind_host,
             port=bind_port,
             log_level=settings.log_level.lower(),
+            # Without a limit, one stuck request blocks shutdown until systemd's
+            # TimeoutStopSec (20s, see einheri.systemd) kills the process without cleanup.
+            timeout_graceful_shutdown=10,
         )
     finally:
+        # Fallback: the app lifespan normally removes it (see WebUIState.on_shutdown).
         if runtime_path is not None:
             remove_runtime_file(runtime_path)
 
